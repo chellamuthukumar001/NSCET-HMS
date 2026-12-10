@@ -89,6 +89,7 @@ router.post('/', authorize('visitors.manage', 'visitors.request'),
     if (!studentId) throw badRequest('Select the student being visited', 'STUDENT_REQUIRED');
     if (student && b.checkInNow) throw forbidden('Only gate staff can check visitors in');
     if (!student && !req.user.permissions.has('visitors.manage')) throw forbidden();
+    if (b.fromTime && b.toTime && b.toTime <= b.fromTime) throw badRequest('To time must be later than From time', 'INVALID_TIME_RANGE');
     if (b.override && !b.remarks) throw badRequest('Remarks are required when overriding visiting hours', 'REMARKS_REQUIRED');
 
     const alloc = await db.one(
@@ -229,6 +230,7 @@ router.get('/', async (req, res) => {
   const q = parseList(req.query, { sortable: { created: 've.created_at', entry: 've.entry_time', expected: 've.expected_at' }, defaultSort: 'created' });
   const where = new Where()
     .addIf(q.status, 've.status = ?', q.status)
+    .addIf(q.approvalStatus, 've.approval_status = ?', q.approvalStatus)
     .addIf(q.hostelId, 've.hostel_id = ?', q.hostelId)
     .addIf(q.from, 'COALESCE(ve.entry_time, ve.expected_at, ve.created_at) >= ?', q.from)
     .addIf(q.to, 'COALESCE(ve.entry_time, ve.expected_at, ve.created_at) < DATE_ADD(?, INTERVAL 1 DAY)', q.to)

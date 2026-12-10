@@ -25,15 +25,16 @@ async function test() {
   const photoCol = cols.find(c => c.COLUMN_NAME === 'photo_url');
   console.log('Has photo_url nullable:', photoCol && photoCol.IS_NULLABLE === 'YES');
 
-  // Verify cgpa in student_profiles is untouched
+  // Verify cgpa in student_profiles is removed per NSCET criteria
   const cgpaCol = cols.find(c => c.COLUMN_NAME === 'cgpa');
-  console.log('Has cgpa in student_profiles:', !!cgpaCol);
+  console.log('Has cgpa in student_profiles (expected false):', !!cgpaCol);
+  if (cgpaCol) throw new Error('cgpa column must be removed from student_profiles');
 
-  // Verify students query still succeeds
+  // Verify students query succeeds without cgpa
   const [students] = await pool.query(
-    `SELECT s.id, s.name, s.admission_quota, s.photo_url, sp.cgpa 
+    `SELECT s.id, s.name, s.admission_quota, s.photo_url, p.blood_group 
      FROM students s 
-     LEFT JOIN student_profiles sp ON sp.student_id = s.id 
+     LEFT JOIN student_profiles p ON p.student_id = s.id 
      LIMIT 5`
   );
   console.log('Sample students count:', students.length);

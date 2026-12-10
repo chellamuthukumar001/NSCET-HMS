@@ -50,7 +50,7 @@ router.get('/rules', async (req, res) => {
  * PUT /api/mess/billing/rules
  * Update or insert rules for a month
  */
-router.put('/rules', authorize('fees.manage'), async (req, res) => {
+router.put('/rules', authorize('mess.manage', 'fees.manage'), async (req, res) => {
   const b = z.object({
     academicYear: z.string().regex(/^\d{4}-\d{2}$/).default(currentAcademicYear()),
     monthYear: z.string().regex(/^\d{4}-\d{2}$/),
@@ -60,14 +60,16 @@ router.put('/rules', authorize('fees.manage'), async (req, res) => {
     chargePresent: z.boolean().default(true),
     chargeAbsent: z.boolean().default(true),
     chargeLeave: z.boolean().default(false),
+    chargeMedicalLeave: z.boolean().default(false),
+    chargeOnDuty: z.boolean().default(false),
     minLeaveDaysForRebate: z.coerce.number().int().min(0).default(1),
     otherCharges: z.coerce.number().min(0).default(0),
   }).parse(req.body);
 
   await db.query(
     `INSERT INTO mess_bill_rules 
-     (academic_year, month_year, student_per_day_rate, staff_per_day_rate, session_weight, charge_present, charge_absent, charge_leave, min_leave_days_for_rebate, other_charges, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     (academic_year, month_year, student_per_day_rate, staff_per_day_rate, session_weight, charge_present, charge_absent, charge_leave, charge_medical_leave, charge_on_duty, min_leave_days_for_rebate, other_charges, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE
        student_per_day_rate = VALUES(student_per_day_rate),
        staff_per_day_rate = VALUES(staff_per_day_rate),
@@ -75,13 +77,16 @@ router.put('/rules', authorize('fees.manage'), async (req, res) => {
        charge_present = VALUES(charge_present),
        charge_absent = VALUES(charge_absent),
        charge_leave = VALUES(charge_leave),
+       charge_medical_leave = VALUES(charge_medical_leave),
+       charge_on_duty = VALUES(charge_on_duty),
        min_leave_days_for_rebate = VALUES(min_leave_days_for_rebate),
        other_charges = VALUES(other_charges),
        created_by = VALUES(created_by)`,
     [
       b.academicYear, b.monthYear, b.studentPerDayRate, b.staffPerDayRate,
       b.sessionWeight, b.chargePresent ? 1 : 0, b.chargeAbsent ? 1 : 0,
-      b.chargeLeave ? 1 : 0, b.minLeaveDaysForRebate, b.otherCharges, req.user.id,
+      b.chargeLeave ? 1 : 0, b.chargeMedicalLeave ? 1 : 0, b.chargeOnDuty ? 1 : 0,
+      b.minLeaveDaysForRebate, b.otherCharges, req.user.id,
     ]
   );
 
@@ -158,7 +163,7 @@ router.get('/bills/:id', async (req, res) => {
  * POST /api/mess/billing/preview
  * 1-Click Bill Generation (Preview Mode)
  */
-router.post('/preview', authorize('fees.manage'), async (req, res) => {
+router.post('/preview', authorize('mess.manage', 'fees.manage'), async (req, res) => {
   const b = z.object({
     monthYear: z.string().regex(/^\d{4}-\d{2}$/),
     academicYear: z.string().regex(/^\d{4}-\d{2}$/).default(currentAcademicYear()),
@@ -245,11 +250,16 @@ router.post('/preview', authorize('fees.manage'), async (req, res) => {
         const totalSess = hasSessionData ? studentAtt.length : defaultTotalSessions;
         const presentSess = hasSessionData ? studentAtt.filter((a) => a.status === 'Present').length : defaultTotalSessions;
         const absentSess = hasSessionData ? studentAtt.filter((a) => a.status === 'Absent').length : 0;
-        const leaveSess = hasSessionData ? studentAtt.filter((a) => ['Leave', 'Medical Leave', 'On Duty'].includes(a.status)).length : 0;
+        const onlyLeaveSess = hasSessionData ? studentAtt.filter((a) => a.status === 'Leave').length : 0;
+        const medicalLeaveSess = hasSessionData ? studentAtt.filter((a) => a.status === 'Medical Leave').length : 0;
+        const onDutySess = hasSessionData ? studentAtt.filter((a) => a.status === 'On Duty').length : 0;
+        const leaveSess = onlyLeaveSess + medicalLeaveSess + onDutySess;
 
         let chargeableSess = (presentSess * (rule.charge_present ? 1 : 0)) +
                              (absentSess * (rule.charge_absent ? 1 : 0)) +
-                             (leaveSess * (rule.charge_leave ? 1 : 0));
+                             (onlyLeaveSess * (rule.charge_leave ? 1 : 0)) +
+                             (medicalLeaveSess * (rule.charge_medical_leave ? 1 : 0)) +
+                             (onDutySess * (rule.charge_on_duty ? 1 : 0));
 
         const chargeableDays = Number((chargeableSess * sessionWeight).toFixed(2));
         const messAmount = Number((chargeableDays * rate).toFixed(2));
@@ -339,7 +349,7 @@ router.post('/preview', authorize('fees.manage'), async (req, res) => {
  * PATCH /api/mess/billing/:id/confirm
  * Warden confirms previewed bill
  */
-router.patch('/:id/confirm', authorize('fees.manage'), async (req, res) => {
+router.patch('/:id/confirm', authorize('mess.manage', 'fees.manage'), async (req, res) => {
   const id = Number(req.params.id);
   const bill = await db.one('SELECT * FROM mess_bills WHERE id = ?', [id]);
   if (!bill) throw notFound('Mess bill');
@@ -360,7 +370,7 @@ router.patch('/:id/confirm', authorize('fees.manage'), async (req, res) => {
  * POST /api/mess/billing/:id/publish
  * 1-Click Publish: Adds amount to student ledger via a NEW, separate entry; never modifies existing rows!
  */
-router.post('/:id/publish', authorize('fees.manage'), async (req, res) => {
+router.post('/:id/publish', authorize('mess.manage', 'fees.manage'), async (req, res) => {
   const id = Number(req.params.id);
   const bill = await db.one('SELECT * FROM mess_bills WHERE id = ?', [id]);
   if (!bill) throw notFound('Mess bill');
@@ -598,7 +608,7 @@ router.get('/staff-attendance', async (req, res) => {
  * POST /api/mess/billing/staff-attendance
  * Batch mark staff mess attendance
  */
-router.post('/staff-attendance', authorize('fees.manage', 'attendance.mark'), async (req, res) => {
+router.post('/staff-attendance', authorize('mess.manage', 'fees.manage', 'attendance.mark'), async (req, res) => {
   const b = z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     session: z.enum(['Morning', 'Evening']),

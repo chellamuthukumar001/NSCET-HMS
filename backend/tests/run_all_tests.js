@@ -2,7 +2,7 @@ const { spawnSync } = require('child_process');
 const path = require('path');
 
 const steps = [
-  { step: 1, file: 'verify_step1.js', desc: 'Admission Quota, CGPA & Photos' },
+  { step: 1, file: 'verify_step1.js', desc: 'Admission Quota, Photos & CGPA Removed' },
   { step: 2, file: 'verify_step2.js', desc: 'Student Types (NSCET & NS-CBSE)' },
   { step: 3, file: 'verify_step3.js', desc: 'Blocks, Ground Floor Rooms & Fee Structure V2' },
   { step: 4, file: 'verify_step4.js', desc: 'Layered Admission Flow & Auto Fee Assignment' },

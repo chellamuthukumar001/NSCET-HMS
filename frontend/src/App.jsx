@@ -35,6 +35,8 @@ const MyLeaves = p(() => import('./features/leaves/MyLeavesPage'));
 const Complaints = p(() => import('./features/complaints/ComplaintsPage'));
 const ComplaintDetail = p(() => import('./features/complaints/ComplaintDetailPage'));
 const Maintenance = p(() => import('./features/complaints/MaintenancePage'));
+const MessMenu = p(() => import('./features/mess/MessMenuPage'));
+const MessBillingPage = p(() => import('./features/fees/MessBillingPage'));
 const Fees = p(() => import('./features/fees/FeesPage'));
 const MyFees = p(() => import('./features/fees/MyFeesPage'));
 const Visitors = p(() => import('./features/visitors/VisitorsPage'));
@@ -100,6 +102,8 @@ export default function App() {
               <Route path="complaints" element={<Complaints />} />
               <Route path="complaints/:id" element={<ComplaintDetail />} />
               <Route path="maintenance" element={g(<Maintenance />, ['maintenance.view'])} />
+              <Route path="mess-menu" element={g(<MessMenu />, null, ['super_admin', 'hostel_admin', 'warden', 'staff'])} />
+              <Route path="mess-billing" element={g(<MessBillingPage />, ['mess.manage', 'fees.manage'])} />
               <Route path="fees" element={g(<Fees />, ['fees.view_all'])} />
               <Route path="visitors" element={g(<Visitors />, ['visitors.view'])} />
               <Route path="activities" element={g(<Activities />, ['activities.view'])} />

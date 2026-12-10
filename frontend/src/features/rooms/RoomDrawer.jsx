@@ -238,6 +238,7 @@ export default function RoomDrawer({ roomId, onClose, onChanged }) {
 
           <DefinitionList cols={3} items={[
             ['Room type', label(room.room_type)],
+            ['Annual fee', room.annual_fee ? `₹${Number(room.annual_fee).toLocaleString('en-IN')}` : 'Per fee matrix'],
             ['Capacity', `${room.current_occupancy}/${room.capacity} beds`],
             ['Status', <StatusBadge key="s" status={room.status} />],
             room.status_reason && ['Status reason', room.status_reason],

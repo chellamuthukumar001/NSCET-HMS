@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Siren, ShieldCheck, Wrench, Users, ClipboardCheck, BedDouble, ArrowRightLeft, DoorOpen, GraduationCap, Building2,
   CalendarCheck, AlertTriangle, CalendarDays, MessageSquareWarning, Hammer, UserCheck, IndianRupee, Trophy, Megaphone, FileBarChart,
-  ScrollText, UserCog, Settings, House, User, ClipboardList, Bell, Hotel, BarChart3, Wallet,
+  ScrollText, UserCog, Settings, House, User, ClipboardList, Bell, Hotel, BarChart3, Wallet, Utensils,
 } from 'lucide-react';
 
 // Each item is shown when the user holds ANY of `perms` (and, for `roles`, has one of those roles).
@@ -45,12 +45,16 @@ export const STAFF_NAV = [
       { to: '/leaves', label: 'Leave', icon: CalendarDays, perms: ['leaves.review', 'leaves.view', 'leaves.mark_return'] },
       { to: '/complaints', label: 'Complaints', icon: MessageSquareWarning, perms: ['complaints.view_all', 'complaints.work'] },
       { to: '/maintenance', label: 'Maintenance', icon: Hammer, perms: ['maintenance.view'] },
+      { to: '/mess-menu', label: 'Mess Menu', icon: Utensils, roles: ['super_admin', 'hostel_admin', 'warden', 'staff'] },
       { to: '/visitors', label: 'Visitors', icon: UserCheck, perms: ['visitors.view'] },
     ],
   },
   {
     group: 'Finance',
-    items: [{ to: '/fees', label: 'Fees & Payments', icon: IndianRupee, perms: ['fees.view_all'] }],
+    items: [
+      { to: '/mess-billing', label: 'Mess Accounts & Billing', icon: Utensils, perms: ['mess.manage', 'fees.manage'] },
+      { to: '/fees', label: 'Fees & Payments', icon: IndianRupee, perms: ['fees.view_all'] },
+    ],
   },
   {
     group: 'Community',

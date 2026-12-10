@@ -13,6 +13,7 @@ import { ErrorState, PageLoader, EmptyState } from '../../components/ui/States';
 import { AttendanceTrend } from '../../components/charts/Charts';
 import { useFetch, useListState } from '../../hooks/useFetch';
 import { useHostels } from '../../hooks/useLookups';
+import { StaffMessAttendancePanel } from '../fees/MessBilling';
 import api from '../../services/api';
 import { fmtDate, label, todayStr, addDaysStr } from '../../utils/format';
 
@@ -459,7 +460,7 @@ function SessionReports({ hostels }) {
 
 export default function AttendancePage() {
   const hostels = useHostels();
-  const [tab, setTab] = useState('mark');
+  const [tab, setTab] = useState('sessions');
   const [hostelId, setHostelId] = useState('');
   const [date, setDate] = useState(todayStr());
   useEffect(() => { if (!hostelId && hostels.length) setHostelId(String(hostels[0].id)); }, [hostels, hostelId]);
@@ -468,13 +469,15 @@ export default function AttendancePage() {
       <PageHeader title="Attendance" subtitle={`Roll call · ${label(new Date().toLocaleDateString('en-IN', { weekday: 'long' }))}`} breadcrumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Attendance' }]}
         actions={<Button size="sm" variant="secondary" icon={AlertTriangle} to="/attendance/exceptions">Exception center</Button>} />
       <Tabs className="mb-4" value={tab} onChange={setTab} tabs={[
-        { value: 'mark', label: 'Legacy Roll Call' },
-        { value: 'sessions', label: '2-Session Attendance (Morning / Evening)' },
+        { value: 'sessions', label: 'Student 2-Session (Morning / Evening)' },
+        { value: 'staff_sessions', label: 'Staff 2-Session Attendance' },
         { value: 'session_reports', label: 'Session Reports' },
-        { value: 'records', label: 'Legacy Records' },
+        { value: 'mark', label: 'Daily Roll Call' },
+        { value: 'records', label: 'Daily Records' },
       ]} />
-      
+
       {tab === 'sessions' && <SessionAttendance hostels={hostels} />}
+      {tab === 'staff_sessions' && <StaffMessAttendancePanel />}
       {tab === 'session_reports' && <SessionReports hostels={hostels} />}
 
       {tab === 'mark' && (

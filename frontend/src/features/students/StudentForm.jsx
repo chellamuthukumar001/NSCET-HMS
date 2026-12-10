@@ -21,7 +21,7 @@ const toForm = (d) => {
     dateOfBirth: d.date_of_birth ? d.date_of_birth.slice(0, 10) : (cbse?.date_of_birth ? cbse.date_of_birth.slice(0, 10) : ''),
     departmentId: d.department_id || '', yearOfStudy: d.year_of_study || 1, semester: d.semester || 1, section: d.section || cbse?.section || '',
     batch: d.batch || '', admissionDate: d.admission_date ? d.admission_date.slice(0, 10) : '', admissionQuota: d.admission_quota || 'government', facultyAdvisor: d.faculty_advisor || '',
-    cgpa: d.cgpa ?? '', scholarship: d.scholarship || '', firstGraduate: !!d.first_graduate, distanceFromHomeKm: d.distance_from_home_km ?? '',
+    scholarship: d.scholarship || '', firstGraduate: !!d.first_graduate, distanceFromHomeKm: d.distance_from_home_km ?? '',
     parentName: d.parent_name || cbse?.parent_name || '', parentRelation: d.parent_relation || cbse?.parent_relation || '', parentPhone: d.parent_phone || cbse?.parent_phone || '', parentEmail: d.parent_email || cbse?.parent_email || '',
     parentOccupation: d.parent_occupation || cbse?.parent_occupation || '', emergencyContactName: d.emergency_contact_name || cbse?.emergency_contact_name || '', emergencyContactPhone: d.emergency_contact_phone || cbse?.emergency_contact_phone || '',
     addressLine: d.address_line || '', city: d.city || '', district: d.district || '', state: d.state || '', pincode: d.pincode || '',

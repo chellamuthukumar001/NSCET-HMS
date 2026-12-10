@@ -9,7 +9,7 @@ async function studentOverview(studentId) {
             d.hod_name, d.block AS department_block,
             p.parent_name, p.parent_relation, p.parent_phone, p.parent_email, p.parent_occupation,
             p.emergency_contact_name, p.emergency_contact_phone, p.address_line, p.city, p.district, p.state, p.pincode,
-            p.blood_group, p.medical_notes, p.faculty_advisor, p.cgpa, p.scholarship, p.first_graduate, p.distance_from_home_km,
+            p.blood_group, p.medical_notes, p.faculty_advisor, p.scholarship, p.first_graduate, p.distance_from_home_km,
             u.status AS account_status, u.last_login_at
        FROM students s
        JOIN departments d ON d.id = s.department_id
@@ -65,7 +65,7 @@ async function studentOverview(studentId) {
          LEFT JOIN users u ON u.id = t.transferred_by WHERE t.student_id = ? ORDER BY t.created_at DESC`, [studentId]),
     db.one(`SELECT * FROM hostel_exit_records WHERE student_id = ? ORDER BY created_at DESC LIMIT 1`, [studentId]),
     db.query(
-      `SELECT ve.id, ve.pass_code, v.name, ve.relationship, ve.status, ve.expected_at, ve.entry_time, ve.exit_time
+      `SELECT ve.id, ve.pass_code, v.name, ve.relationship, ve.purpose, ve.status, ve.approval_status, ve.visit_date, ve.from_time, ve.to_time, ve.expected_at, ve.entry_time, ve.exit_time, ve.overstay_flagged
          FROM visitor_entries ve JOIN visitors v ON v.id = ve.visitor_id WHERE ve.student_id = ? ORDER BY ve.created_at DESC LIMIT 10`, [studentId]),
     db.one(`SELECT * FROM student_cbse_details WHERE student_id = ?`, [studentId]),
   ]);

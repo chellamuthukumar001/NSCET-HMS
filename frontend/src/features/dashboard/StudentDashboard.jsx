@@ -13,7 +13,7 @@ import { fmtDate, fmtDateTime, fmtMoney, fmtPct, label, yearLabel } from '../../
 
 export default function StudentDashboard() {
   const { data, loading, error, reload } = useFetch('/dashboard/student');
-  const { data: menuData } = useFetch('/mess/menu/today');
+  const { data: menuData, error: menuError, reload: reloadMenu } = useFetch('/mess/menu/today');
   const { data: weeklyMenu } = useFetch('/mess/menu/weekly');
   const { data: myVisitors } = useFetch('/visitors', { limit: 5 });
   const [showWeeklyMenu, setShowWeeklyMenu] = useState(false);
@@ -114,12 +114,29 @@ export default function StudentDashboard() {
           )}
         </Card>
 
-        <Card title="My leave" icon={CalendarDays} actions={<Button size="xs" variant="subtle" to="/my/leaves?new=1">Apply leave</Button>}>
-          {leaves.length === 0 ? <p className="text-sm text-slate-500">No leave requests.</p> : (
+        <Card
+          title="Leave & On Duty (OD)"
+          icon={CalendarDays}
+          actions={(
+            <div className="flex items-center gap-1.5">
+              <Button size="xs" variant="subtle" to="/my/leaves?new=1&type=home">Request Leave</Button>
+              <Button size="xs" variant="secondary" to="/my/leaves?new=1&type=on_duty">On Duty (OD)</Button>
+            </div>
+          )}
+        >
+          {leaves.length === 0 ? <p className="text-sm text-slate-500">No leave or On Duty requests.</p> : (
             <ul className="divide-y divide-slate-100">
               {leaves.slice(0, 5).map((l) => (
                 <li key={l.id} className="flex items-center justify-between gap-2 py-2.5">
-                  <span className="min-w-0"><span className="block text-sm font-medium">{fmtDate(l.from_date)} → {fmtDate(l.to_date)}</span><span className="text-xs text-slate-500">{l.leave_code} · {l.destination}</span></span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5 text-sm font-medium">
+                      {fmtDate(l.from_date)} → {fmtDate(l.to_date)}
+                      <Badge tone={l.leave_type === 'on_duty' ? 'indigo' : l.leave_type === 'medical' ? 'teal' : 'slate'}>
+                        {l.leave_type === 'on_duty' ? 'On Duty' : label(l.leave_type)}
+                      </Badge>
+                    </span>
+                    <span className="text-xs text-slate-500">{l.leave_code} · {l.destination}</span>
+                  </span>
                   <StatusBadge status={l.overdue ? 'overdue' : l.status}>{l.overdue ? 'Return overdue' : undefined}</StatusBadge>
                 </li>
               ))}
@@ -130,7 +147,7 @@ export default function StudentDashboard() {
         {/* Today's Mess Menu Card */}
         <Card
           title="Today's Mess Menu"
-          subtitle={menuData ? `${menuData.dayOfWeek} · ${menuData.date}` : 'Daily specials'}
+          subtitle={menuData ? `${menuData.dayOfWeek} · ${fmtDate(menuData.date)}` : 'Published by Hostel Administration'}
           icon={Utensils}
           actions={
             <button type="button" onClick={() => setShowWeeklyMenu(true)} className="cursor-pointer rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 transition-colors hover:bg-brand-50">
@@ -138,19 +155,25 @@ export default function StudentDashboard() {
             </button>
           }
         >
-          {menuData && menuData.meals ? (
+          {menuError ? (
+            <ErrorState error={menuError} onRetry={reloadMenu} />
+          ) : menuData && menuData.meals ? (
             <div className="grid gap-2.5 sm:grid-cols-2">
               {menuData.meals.map((m) => (
-                <div key={m.mealType} className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 transition-colors hover:bg-slate-50">
-                  <div className="flex items-center justify-between pb-1">
+                <div key={m.mealType} className="rounded-xl border border-slate-200/75 bg-white/70 p-3 shadow-2xs transition-colors hover:bg-white">
+                  <div className="flex items-center justify-between gap-2 pb-1">
                     <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700">
-                      <Coffee className="h-3.5 w-3.5 text-brand-500" />
+                      <Coffee className="h-3.5 w-3.5 text-[#164b9a]" />
                       {m.mealType}
                     </span>
-                    {m.isOverride && <Badge tone="orange">Special</Badge>}
+                    {m.isOverride && <Badge tone="orange">Today&apos;s Special</Badge>}
                   </div>
                   <p className="mt-1 text-xs leading-relaxed text-slate-700">{m.items}</p>
-                  {m.reason && <p className="mt-1 text-[11px] font-medium text-amber-700">★ {m.reason}</p>}
+                  {(m.reason || m.createdByName) && (
+                    <p className="mt-1.5 text-[11px] font-medium text-amber-700">
+                      {m.reason ? `★ ${m.reason}` : ''}{m.createdByName ? `${m.reason ? ' · ' : ''}Updated by ${m.createdByName}` : ''}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
@@ -159,10 +182,19 @@ export default function StudentDashboard() {
           )}
         </Card>
 
-        {/* Visitor Passes Card */}
-        <Card title="My Visitors" icon={Users} actions={<Link to="/my/visitors" className="rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50">Passes</Link>}>
+        {/* Visitor Time-Basis Requests Card */}
+        <Card
+          title="Visitor Time-Basis Requests"
+          icon={Users}
+          actions={(
+            <div className="flex items-center gap-1.5">
+              <Button size="xs" variant="subtle" to="/my/visitors?new=1">Request pass</Button>
+              <Link to="/my/visitors" className="rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50">All</Link>
+            </div>
+          )}
+        >
           {!Array.isArray(myVisitors) || myVisitors.length === 0 ? (
-            <p className="text-sm text-slate-500">No visitor requests recorded.</p>
+            <p className="text-sm text-slate-500">No time-basis visitor requests recorded.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {myVisitors.slice(0, 4).map((v) => (
@@ -170,12 +202,13 @@ export default function StudentDashboard() {
                   <div>
                     <span className="font-semibold text-slate-800">{v.visitor_name}</span>
                     <span className="block text-[11px] text-slate-500">{v.relationship} · {v.pass_code}</span>
-                    {v.visit_date && <span className="block text-[11px] font-medium text-brand-600">{v.visit_date} ({v.from_time?.slice(0, 5)}–{v.to_time?.slice(0, 5)})</span>}
+                    {v.visit_date && <span className="block text-[11px] font-medium text-brand-600">{fmtDate(v.visit_date)} ({v.from_time?.slice(0, 5)}–{v.to_time?.slice(0, 5)})</span>}
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <StatusBadge status={v.status} />
-                    {v.approval_status === 'pending' && <Badge tone="yellow">Pending</Badge>}
+                    {v.approval_status === 'pending' && <Badge tone="yellow">Pending Warden</Badge>}
                     {v.approval_status === 'approved' && <Badge tone="green">Approved</Badge>}
+                    {v.approval_status === 'rejected' && <Badge tone="red">Rejected</Badge>}
                     {(v.is_overstay || v.overstay_flagged) && <Badge tone="red">Overstay</Badge>}
                   </div>
                 </li>

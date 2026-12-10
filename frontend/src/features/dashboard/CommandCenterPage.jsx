@@ -2,18 +2,20 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import {
-  Users, BedDouble, UserCheck, CalendarDays, DoorOpen, AlertTriangle, Clock, MessageSquareWarning, IndianRupee, ClipboardX, Hammer, RefreshCw, FileText, Siren,
+  Users, BedDouble, UserCheck, CalendarDays, DoorOpen, AlertTriangle, Clock, MessageSquareWarning, IndianRupee, ClipboardX, Hammer, RefreshCw, FileText, Siren, Check, X,
 } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import { Card, StatCard } from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
 import { FilterSelect } from '../../components/ui/Misc';
 import { ErrorState, SkeletonCards, Skeleton } from '../../components/ui/States';
 import { OccupancyChart, AttendanceTrend, CategoryBars, moneyShort } from '../../components/charts/Charts';
 import { useFetch } from '../../hooks/useFetch';
 import { useAction } from '../../hooks/useAction';
+import { useVisitorActions } from '../visitors/VisitorsPage';
 import api from '../../services/api';
-import { fmtMoney, fmtNum, fmtPct, label, timeAgo } from '../../utils/format';
+import { fmtDate, fmtMoney, fmtNum, fmtPct, label, timeAgo } from '../../utils/format';
 import { useAuth } from '../../context/AuthContext';
 import { ActionList, HealthCard } from './widgets';
 
@@ -53,6 +55,7 @@ export default function CommandCenterPage() {
   const [hostelId, setHostelId] = useState('');
   const { data, loading, error, reload } = useFetch('/dashboard/command', { hostelId: hostelId || undefined });
   const runJobs = useAction(() => api.post('/settings/run-jobs'), { success: 'Automation run complete', onSuccess: reload });
+  const visitorActions = useVisitorActions(reload);
 
   const k = data?.kpis;
   return (
@@ -102,7 +105,7 @@ export default function CommandCenterPage() {
               {[
                 ['Present / late', `${k.presentToday}`, `${fmtPct(k.attendanceToday)} of marked`],
                 ['On leave', k.onLeave, `${k.pendingLeaves} awaiting approval`],
-                ['Visitors inside', k.visitorsInside, `${k.visitorsToday} today · ${k.visitorsExpected} expected`],
+                ['Visitors inside', k.visitorsInside, `${k.visitorsToday} today · ${k.pendingVisitors || 0} awaiting approval`],
                 ['Complaints open', k.openComplaints, `${k.resolvedToday} resolved today · ${k.unassignedComplaints} unassigned`],
                 ['Admissions', k.pendingApplications, `${k.awaitingAllocation} awaiting a bed`],
                 ['Exit requests', k.pendingExits, 'awaiting inspection / clearance'],
@@ -116,6 +119,47 @@ export default function CommandCenterPage() {
           )}
         </Card>
       </div>
+
+      {/* Visitor Time-Basis Requests awaiting Warden Approval */}
+      {data && (
+        <Card
+          title={`Visitor Time-Basis Requests (${data.pendingVisitors?.length || 0})`}
+          subtitle="Pre-registered student visitor time slots awaiting warden approval"
+          icon={UserCheck}
+          actions={<Link to="/visitors" className="rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50">Visitor Register →</Link>}
+        >
+          {!data.pendingVisitors?.length ? (
+            <p className="text-sm text-slate-500">No pending time-basis visitor requests.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {data.pendingVisitors.slice(0, 6).map((v) => (
+                <li key={v.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-slate-900">{v.visitor_name}</span>
+                      <Badge tone="indigo">{v.relationship}</Badge>
+                      <span className="font-mono text-xs text-slate-500">{v.pass_code}</span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-600">
+                      Visiting <b>{v.student_name}</b> ({v.hostel_code}-{v.room_number || '—'}) · Purpose: {v.purpose}
+                    </p>
+                    <p className="mt-0.5 text-xs font-medium text-brand-700">
+                      {v.visit_date
+                        ? `Requested Slot: ${fmtDate(v.visit_date)} · ${v.from_time?.slice(0, 5) || '—'} – ${v.to_time?.slice(0, 5) || '—'}`
+                        : `Expected: ${v.expected_at || 'Scheduled'}`}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button size="xs" variant="success" icon={Check} onClick={() => visitorActions.ask('approve', v)}>Approve</Button>
+                    <Button size="xs" variant="danger" icon={X} onClick={() => visitorActions.ask('reject', v)}>Reject</Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+      {visitorActions.dialog}
 
       {/* 4. Core statistics */}
       {!k ? <SkeletonCards count={4} /> : (

@@ -19,6 +19,7 @@ router.use(authenticate);
 
 const DOC_TYPES = ['id_proof', 'admission_letter', 'address_proof', 'photo', 'medical_certificate', 'income_certificate', 'other'];
 const REQUIRED_DOCS = ['id_proof', 'admission_letter'];
+const ADMISSION_QUOTAS = ['government', 'management', 'nri', 'lateral', '7.5% Scheme', 'Sports Quota'];
 
 // Allowed forward transitions of the admission workflow.
 const TRANSITIONS = {
@@ -105,6 +106,7 @@ router.post('/', authorize('applications.apply', 'applications.review'), docsFie
     const b = z.object({
       studentId: z.coerce.number().int().positive().optional(),
       academicYear: z.string().regex(/^\d{4}-\d{2}$/).default(currentAcademicYear()),
+      admissionQuota: z.enum(ADMISSION_QUOTAS).optional(),
       preferredHostelId: z.coerce.number().int().positive().optional().nullable(),
       preferredRoomType: z.enum(['single', 'double', 'triple', 'quad', 'dormitory']).optional().nullable(),
       preferredRoomCategory: z.enum(['AC Room', 'Attached Toilet', 'Normal Room']).optional().nullable(),
@@ -114,7 +116,7 @@ router.post('/', authorize('applications.apply', 'applications.review'), docsFie
 
     const studentId = isStudent(req.user) ? req.user.studentId : b.studentId;
     if (!studentId) throw badRequest('studentId is required', 'STUDENT_REQUIRED');
-    const student = await db.one('SELECT id, name, gender, hostel_status FROM students WHERE id = ? AND deleted_at IS NULL', [studentId]);
+    const student = await db.one('SELECT id, name, gender, hostel_status, admission_quota FROM students WHERE id = ? AND deleted_at IS NULL', [studentId]);
     if (!student) throw notFound('Student');
     if (student.hostel_status === 'resident') throw conflict('Student already has a hostel allocation', 'STUDENT_ALREADY_ALLOCATED');
     if (b.preferredHostelId) {
@@ -123,16 +125,18 @@ router.post('/', authorize('applications.apply', 'applications.review'), docsFie
       if (h.gender !== 'co-ed' && h.gender !== student.gender) throw badRequest('Preferred hostel is not available for your gender', 'GENDER_MISMATCH');
     }
 
+    const quota = b.admissionQuota || student.admission_quota || 'government';
+
     const result = await db.transaction(async (conn) => {
       const [r] = await conn.query(
-        `INSERT INTO hostel_applications (application_code, student_id, academic_year, preferred_hostel_id, preferred_room_type, preferred_room_category, needs_ac, reason)
-         VALUES (?,?,?,?,?,?,?,?)`,
-        [tempCode(), studentId, b.academicYear, b.preferredHostelId || null, b.preferredRoomType || null, b.preferredRoomCategory || null, b.needsAc ? 1 : 0, b.reason]);
+        `INSERT INTO hostel_applications (application_code, student_id, academic_year, admission_quota, preferred_hostel_id, preferred_room_type, preferred_room_category, needs_ac, reason)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+        [tempCode(), studentId, b.academicYear, quota, b.preferredHostelId || null, b.preferredRoomType || null, b.preferredRoomCategory || null, b.needsAc ? 1 : 0, b.reason]);
       const code = await assignCode(conn, 'hostel_applications', 'application_code', 'APP', r.insertId);
       const docCount = await saveDocs(conn, r.insertId, req.files);
       await conn.query("INSERT INTO application_status_history (application_id, from_status, to_status, changed_by, remarks) VALUES (?,NULL,'submitted',?,?)",
-        [r.insertId, req.user.id, `Submitted with ${docCount} document(s)`]);
-      await conn.query("UPDATE students SET hostel_status = 'applied' WHERE id = ?", [studentId]);
+        [r.insertId, req.user.id, `Submitted (${quota}) with ${docCount} document(s)`]);
+      await conn.query("UPDATE students SET hostel_status = 'applied', admission_quota = ? WHERE id = ?", [quota, studentId]);
       if (b.preferredHostelId) {
         await notify(await hostelWardenIds(b.preferredHostelId, conn), {
           type: 'application_submitted', title: 'New hostel application', message: `${student.name} submitted ${code}.`, link: `/applications/${r.insertId}`,
@@ -154,6 +158,7 @@ router.get('/', authorize('applications.apply', 'applications.review'), async (r
   const where = new Where()
     .search(q.search, ['s.name', 's.register_number', 'a.application_code'])
     .addIf(q.status, 'a.status = ?', q.status)
+    .addIf(q.admissionQuota, 'a.admission_quota = ?', q.admissionQuota)
     .addIf(q.hostelId, 'a.preferred_hostel_id = ?', q.hostelId)
     .addIf(q.departmentId, 's.department_id = ?', q.departmentId)
     .addIf(q.year, 's.year_of_study = ?', q.year)
@@ -162,7 +167,7 @@ router.get('/', authorize('applications.apply', 'applications.review'), async (r
   else if (!isAdmin(req.user)) where.add('(a.preferred_hostel_id IN (?) OR a.preferred_hostel_id IS NULL)', req.user.hostelIds.length ? req.user.hostelIds : [0]);
   if (q.open === 'true') where.add("a.status IN ('submitted','documents_verified','eligible','approved','fee_assigned','allocated')");
   paged(res, await paginate(db, {
-    select: `a.id, a.application_code, a.academic_year, a.status, a.preferred_room_type, a.preferred_room_category, a.allocated_fee_structure_id, a.auto_fee_allocated, a.needs_ac, a.created_at, a.reviewed_at,
+    select: `a.id, a.application_code, a.academic_year, a.admission_quota, a.status, a.preferred_room_type, a.preferred_room_category, a.allocated_fee_structure_id, a.auto_fee_allocated, a.needs_ac, a.created_at, a.reviewed_at,
              s.id AS student_id, s.name AS student_name, s.register_number, s.gender, s.year_of_study, d.short_name AS department,
              h.name AS preferred_hostel, (SELECT COUNT(*) FROM application_documents ad WHERE ad.application_id = a.id) AS documents,
              p.distance_from_home_km`,
@@ -191,7 +196,7 @@ router.get('/:id', authorize('applications.apply', 'applications.review'), async
       `SELECT h.from_status, h.to_status, h.remarks, h.created_at, u.name AS changed_by
          FROM application_status_history h LEFT JOIN users u ON u.id = h.changed_by WHERE h.application_id = ? ORDER BY h.id`, [app.id]),
     db.one(
-      `SELECT s.id, s.name, s.register_number, s.email, s.phone, s.gender, s.year_of_study, s.batch, d.name AS department,
+      `SELECT s.id, s.name, s.register_number, s.email, s.phone, s.gender, s.year_of_study, s.batch, s.admission_quota, d.name AS department,
               p.parent_name, p.parent_phone, p.city, p.district, p.distance_from_home_km
          FROM students s JOIN departments d ON d.id = s.department_id LEFT JOIN student_profiles p ON p.student_id = s.id WHERE s.id = ?`, [app.student_id]),
   ]);
@@ -380,20 +385,28 @@ router.post('/:id/auto-fee', authorize('applications.review'),
 router.patch('/:id/decision', authorize('applications.review'),
   validate(z.object({ decision: z.enum(['approve', 'reject']), remarks: z.string().trim().min(3).max(500) })),
   async (req, res) => {
+    let autoAllocated = null;
     await db.transaction(async (conn) => {
       const app = await loadApp(req.params.id, conn);
       assertAccess(req.user, app);
       const approve = req.body.decision === 'approve';
       await transition(conn, req, app, approve ? 'approved' : 'rejected', req.body.remarks, { remarks: req.body.remarks, reviewed_by: req.user.id, reviewed_at: toDateTimeStr() });
       await conn.query('UPDATE students SET hostel_status = ? WHERE id = ?', [approve ? 'approved' : 'rejected', app.student_id]);
+      if (approve && (await getBool('feature_new_admission_flow'))) {
+        const refreshed = await loadApp(app.id, conn);
+        const resFee = await autoAllocateFee(conn, req, refreshed, refreshed.preferred_room_category || 'Normal Room');
+        if (resFee.allocated) autoAllocated = { feeStructure: resFee.feeStructure.name, totalAmount: resFee.feeStructure.total_amount };
+      }
       await notify(app.user_id, {
         type: approve ? 'admission_approved' : 'admission_rejected',
         title: approve ? 'Hostel admission approved' : 'Hostel admission rejected',
-        message: approve ? `${app.application_code} approved. Fee details and room allocation will follow.` : `${app.application_code} was rejected: ${req.body.remarks}`,
+        message: approve
+          ? `${app.application_code} approved${autoAllocated ? ` · Fee auto-allocated (${autoAllocated.feeStructure})` : '. Fee details and room allocation will follow.'}`
+          : `${app.application_code} was rejected: ${req.body.remarks}`,
         link: '/my/application',
       }, conn);
     });
-    ok(res, { id: Number(req.params.id) });
+    ok(res, { id: Number(req.params.id), autoAllocated });
   });
 
 /** PATCH /api/applications/:id/confirm  admission confirmation after allocation */

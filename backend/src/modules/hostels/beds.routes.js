@@ -21,7 +21,7 @@ router.get('/available', authorize('allocations.manage', 'hostels.view'), async 
     .addIf(req.query.gender, "h.gender IN (?, 'co-ed')", req.query.gender);
   scopeHostel(where, req.user, 'r.hostel_id');
   ok(res, await db.query(
-    `SELECT b.id, b.bed_code, b.bed_number, r.id AS room_id, r.room_number, r.room_type, r.room_category, r.capacity, r.current_occupancy, r.is_ac, r.attached_bath,
+    `SELECT b.id, b.bed_code, b.bed_number, r.id AS room_id, r.room_number, r.room_type, r.room_category, r.capacity, r.current_occupancy, r.is_ac, r.attached_bath, r.annual_fee,
             h.id AS hostel_id, h.name AS hostel_name, h.code AS hostel_code, h.gender, f.floor_number, f.label AS floor_label
        FROM beds b JOIN rooms r ON r.id = b.room_id JOIN hostels h ON h.id = r.hostel_id JOIN floors f ON f.id = r.floor_id
        ${where.sql} ORDER BY h.code, f.floor_number, r.room_number, b.bed_number LIMIT 500`, where.params));
@@ -67,7 +67,7 @@ router.get('/map', authorize('hostels.view', 'allocations.manage'), async (req, 
   const rows = await db.query(
     `SELECT h.id AS hostel_id, h.code AS hostel_code, h.name AS hostel_name, h.gender,
             f.id AS floor_id, f.floor_number, f.label AS floor_label,
-            r.id AS room_id, r.room_number, r.room_type, r.room_category, r.capacity, r.current_occupancy, r.status AS room_status, r.status_reason, r.is_ac, r.attached_bath,
+            r.id AS room_id, r.room_number, r.room_type, r.room_category, r.capacity, r.current_occupancy, r.status AS room_status, r.status_reason, r.is_ac, r.attached_bath, r.annual_fee,
             b.id AS bed_id, b.bed_number, b.bed_code, b.status AS bed_status,
             ra.id AS allocation_id, ra.allocated_at,
             s.id AS student_id, s.name AS student_name, s.register_number, s.photo_url, s.phone AS student_phone,
@@ -104,7 +104,7 @@ router.get('/map', authorize('hostels.view', 'allocations.manage'), async (req, 
     if (!f.rooms.has(row.room_id)) {
       f.rooms.set(row.room_id, {
         id: row.room_id, number: row.room_number, type: row.room_type, category: row.room_category || (row.is_ac ? 'AC Room' : (row.attached_bath ? 'Attached Toilet' : 'Normal Room')),
-        capacity: row.capacity, occupancy: row.current_occupancy,
+        capacity: row.capacity, occupancy: row.current_occupancy, annualFee: row.annual_fee !== null && row.annual_fee !== undefined ? Number(row.annual_fee) : null,
         status: row.room_status, statusReason: row.status_reason, isAc: !!row.is_ac, attachedBath: !!row.attached_bath, beds: [],
       });
     }

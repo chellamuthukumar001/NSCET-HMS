@@ -10,17 +10,25 @@ import StudentPicker from '../../components/StudentPicker';
 import api from '../../services/api';
 import { useDebounce } from '../../hooks/useFetch';
 import { visitorSchema } from '../../validations/schemas';
-import { fmtDate } from '../../utils/format';
+import { fmtDate, todayStr } from '../../utils/format';
 
 const ID_TYPES = [['aadhaar', 'Aadhaar'], ['driving_license', 'Driving licence'], ['voter_id', 'Voter ID'], ['passport', 'Passport'], ['pan', 'PAN'], ['college_id', 'College ID'], ['other', 'Other']];
 
-/** Gate staff register (optionally check in immediately); students pre-register expected visitors. */
+/** Gate staff register (optionally check in immediately); students pre-register time-basis expected visitors. */
 export default function VisitorForm({ mode = 'gate', onClose, onDone }) {
   const gate = mode === 'gate';
   const [student, setStudent] = useState(null);
   const [known, setKnown] = useState(null);
   const { register, handleSubmit, watch, setValue, setError, formState: { errors, isSubmitting } } = useForm({
-    resolver: zodResolver(visitorSchema), defaultValues: { idProofType: 'aadhaar', checkInNow: gate, override: false },
+    resolver: zodResolver(visitorSchema),
+    defaultValues: {
+      idProofType: 'aadhaar',
+      checkInNow: gate,
+      override: false,
+      visitDate: todayStr(),
+      fromTime: '10:00',
+      toTime: '12:00',
+    },
   });
   const phone = useDebounce(watch('phone') || '', 400);
   const checkInNow = watch('checkInNow');
@@ -38,10 +46,26 @@ export default function VisitorForm({ mode = 'gate', onClose, onDone }) {
   const submit = async (v) => {
     if (gate && !student) { toast.error('Select the student being visited'); return; }
     if (v.override && !v.remarks) { setError('remarks', { message: 'Remarks are required for an override' }); return; }
+    if (!gate || !v.checkInNow) {
+      if (!v.visitDate) { setError('visitDate', { message: 'Select a visit date' }); return; }
+      if (!v.fromTime) { setError('fromTime', { message: 'Select start time' }); return; }
+      if (!v.toTime) { setError('toTime', { message: 'Select end time' }); return; }
+      if (v.toTime <= v.fromTime) { setError('toTime', { message: 'End time must be after start time' }); return; }
+    }
     try {
-      const body = { ...v, studentId: student?.id, visitDate: v.visitDate || undefined, fromTime: v.fromTime || undefined, toTime: v.toTime || undefined, expectedAt: v.expectedAt ? v.expectedAt.replace('T', ' ') : undefined, remarks: v.remarks || undefined, checkInNow: gate && v.checkInNow, override: gate && v.override };
+      const body = {
+        ...v,
+        studentId: student?.id,
+        visitDate: v.visitDate || undefined,
+        fromTime: v.fromTime || undefined,
+        toTime: v.toTime || undefined,
+        expectedAt: v.expectedAt ? v.expectedAt.replace('T', ' ') : undefined,
+        remarks: v.remarks || undefined,
+        checkInNow: gate && v.checkInNow,
+        override: gate && v.override,
+      };
       const { data } = await api.post('/visitors', body);
-      toast.success(`${data.data.passCode} · ${data.data.status === 'checked_in' ? 'checked in' : 'registered as expected'}`);
+      toast.success(`${data.data.passCode} · ${data.data.status === 'checked_in' ? 'checked in' : 'time-slot request submitted'}`);
       onDone();
     } catch (err) {
       toast.error(err.message);
@@ -50,8 +74,8 @@ export default function VisitorForm({ mode = 'gate', onClose, onDone }) {
   };
   const e = (k) => errors[k]?.message;
   return (
-    <Modal open onClose={onClose} size="lg" title={gate ? 'Register visitor' : 'Pre-register a visitor'} description={gate ? 'Verify the ID proof before entry. Returning visitors are filled in from their phone number.' : 'Gate security will verify ID on arrival.'}
-      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" form="visitor-form" loading={isSubmitting}>{gate && checkInNow ? 'Check in' : 'Register'}</Button></>}>
+    <Modal open onClose={onClose} size="lg" title={gate ? 'Register visitor' : 'Time-Basis Visitor Request'} description={gate ? 'Verify the ID proof before entry. Returning visitors are filled in from their phone number.' : 'Specify date and permitted time window. Sent to the warden for approval.'}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" form="visitor-form" loading={isSubmitting}>{gate && checkInNow ? 'Check in' : 'Submit request'}</Button></>}>
       <form id="visitor-form" onSubmit={handleSubmit(submit)} className="grid gap-4 sm:grid-cols-2" noValidate>
         {gate && <div className="sm:col-span-2"><StudentPicker value={student} onChange={setStudent} filters={{ hostelStatus: 'resident' }} label="Visiting student" required /></div>}
         <Input label="Visitor phone" required error={e('phone')} {...register('phone')} />
@@ -63,17 +87,17 @@ export default function VisitorForm({ mode = 'gate', onClose, onDone }) {
         <Input label="Purpose" required error={e('purpose')} {...register('purpose')} />
         {(!gate || !checkInNow) && (
           <>
-            <Input label="Visit date" type="date" {...register('visitDate')} />
+            <Input label="Visit date" type="date" min={todayStr()} required={!gate} error={e('visitDate')} {...register('visitDate')} />
             <div className="grid grid-cols-2 gap-2">
-              <Input label="From time" type="time" {...register('fromTime')} />
-              <Input label="To time" type="time" {...register('toTime')} />
+              <Input label="From time" type="time" required={!gate} error={e('fromTime')} {...register('fromTime')} />
+              <Input label="To time" type="time" required={!gate} error={e('toTime')} {...register('toTime')} />
             </div>
             <Input label="Expected arrival (optional)" type="datetime-local" {...register('expectedAt')} />
           </>
         )}
         {gate && <Checkbox className="sm:col-span-2" label="Check in now" {...register('checkInNow')} />}
         {gate && checkInNow && <Checkbox className="sm:col-span-2" label="Override visiting hours" hint="Only if entry outside visiting hours is authorised. Requires remarks; recorded in the audit log." {...register('override')} />}
-        {(override || !gate) && <Textarea label={override ? 'Override remarks' : 'Notes for security'} className="sm:col-span-2" rows={2} error={e('remarks')} {...register('remarks')} />}
+        {(override || !gate) && <Textarea label={override ? 'Override remarks' : 'Notes for warden / security'} className="sm:col-span-2" rows={2} error={e('remarks')} {...register('remarks')} />}
       </form>
     </Modal>
   );

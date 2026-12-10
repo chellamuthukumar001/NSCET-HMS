@@ -8,6 +8,7 @@ import { useHostels, useDepartments, hostelOptions } from '../../hooks/useLookup
 import { fmtDate, label } from '../../utils/format';
 
 const STAGES = ['submitted', 'documents_verified', 'eligible', 'approved', 'fee_assigned', 'allocated', 'confirmed', 'rejected', 'cancelled'];
+const QUOTAS = ['government', 'management', '7.5% Scheme', 'Sports Quota', 'lateral', 'nri'];
 
 export default function ApplicationsPage() {
   const navigate = useNavigate();
@@ -25,6 +26,7 @@ export default function ApplicationsPage() {
         <FilterBar>
           <SearchInput className="w-full sm:w-64" value={q.search || ''} onSearch={(search) => setQ({ search })} placeholder="Student, register no, APP code" />
           <FilterSelect value={q.status} onChange={(v) => setQ({ status: v })} placeholder="Any stage" options={STAGES.map((s) => ({ value: s, label: label(s) }))} />
+          <FilterSelect value={q.admissionQuota} onChange={(v) => setQ({ admissionQuota: v })} placeholder="All quotas" options={QUOTAS.map((qt) => ({ value: qt, label: label(qt) }))} />
           <FilterSelect value={q.hostelId} onChange={(v) => setQ({ hostelId: v })} placeholder="Any hostel" options={hostelOptions(hostels)} />
           <FilterSelect value={q.departmentId} onChange={(v) => setQ({ departmentId: v })} placeholder="All departments" options={depts.map((d) => ({ value: d.id, label: d.short_name }))} />
           <FilterSelect value={q.year} onChange={(v) => setQ({ year: v })} placeholder="All years" options={[1, 2, 3, 4].map((y) => ({ value: y, label: `Year ${y}` }))} />
@@ -32,6 +34,7 @@ export default function ApplicationsPage() {
         <DataTable rows={data} loading={loading} error={error} onRetry={reload} onRowClick={(r) => navigate(`/applications/${r.id}`)} columns={[
           { key: 'application_code', header: 'Application', render: (r) => <span className="font-medium text-slate-800">{r.application_code}<span className="block text-xs font-normal text-slate-500">{r.academic_year}</span></span> },
           { key: 'student_name', header: 'Student', render: (r) => <span>{r.student_name}<span className="block text-xs text-slate-500">{r.register_number} · {r.department} · Y{r.year_of_study}</span></span> },
+          { key: 'admission_quota', header: 'Quota', hideOnMobile: true, render: (r) => <Badge tone={r.admission_quota === '7.5% Scheme' ? 'green' : r.admission_quota === 'Sports Quota' ? 'indigo' : 'slate'}>{label(r.admission_quota)}</Badge> },
           { key: 'preferred_hostel', header: 'Preference', hideOnMobile: true, render: (r) => <span>{r.preferred_hostel || 'Any'}<span className="block text-xs text-slate-500">{r.preferred_room_type ? label(r.preferred_room_type) : 'Any room'}{r.needs_ac ? ' · AC' : ''}</span>{r.preferred_room_category && <span className="block text-xs font-semibold text-brand-700">{r.preferred_room_category}</span>}</span> },
           { key: 'distance', header: 'Distance', hideOnMobile: true, render: (r) => (r.distance_from_home_km ? `${r.distance_from_home_km} km` : '—') },
           { key: 'documents', header: 'Docs', render: (r) => <Badge tone={r.documents >= 2 ? 'green' : 'yellow'}>{r.documents}</Badge> },

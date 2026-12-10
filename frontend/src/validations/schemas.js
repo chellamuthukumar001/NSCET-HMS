@@ -88,7 +88,6 @@ export const studentSchema = z.object({
   admissionDate: z.string().optional().or(z.literal('')),
   admissionQuota: z.enum(['government', 'management', 'nri', 'lateral', '7.5% Scheme', 'Sports Quota']).default('government'),
   facultyAdvisor: z.string().max(120).optional().or(z.literal('')),
-  cgpa: z.union([z.coerce.number().min(0).max(10), z.literal('')]).optional(),
   scholarship: z.string().max(120).optional().or(z.literal('')),
   firstGraduate: z.boolean().default(false),
   distanceFromHomeKm: z.union([z.coerce.number().int().min(0).max(5000), z.literal('')]).optional(),

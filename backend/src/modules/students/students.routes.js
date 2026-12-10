@@ -67,7 +67,6 @@ const studentBody = z.object({
   admissionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
   admissionQuota: z.enum(['government', 'management', 'nri', 'lateral', '7.5% Scheme', 'Sports Quota']).default('government'),
   facultyAdvisor: optStr(120),
-  cgpa: z.coerce.number().min(0).max(10).optional().nullable(),
   scholarship: optStr(120),
   firstGraduate: z.coerce.boolean().default(false),
   distanceFromHomeKm: z.coerce.number().int().min(0).max(5000).optional().nullable(),
@@ -279,8 +278,8 @@ router.post('/', authorize('students.manage'), validate(studentBody.and(z.object
     };
     await upsertProfile(conn, s.insertId, profileData, null);
     await conn.query(
-      'UPDATE student_profiles SET faculty_advisor = ?, cgpa = ?, scholarship = ?, first_graduate = ?, distance_from_home_km = ? WHERE student_id = ?',
-      [b.facultyAdvisor || null, b.cgpa ?? null, b.scholarship || null, b.firstGraduate ? 1 : 0, b.distanceFromHomeKm ?? null, s.insertId]);
+      'UPDATE student_profiles SET faculty_advisor = ?, scholarship = ?, first_graduate = ?, distance_from_home_km = ? WHERE student_id = ?',
+      [b.facultyAdvisor || null, b.scholarship || null, b.firstGraduate ? 1 : 0, b.distanceFromHomeKm ?? null, s.insertId]);
 
     if (b.studentType === 'NS-CBSE' && b.cbseDetails) {
       await upsertCbseDetails(conn, s.insertId, b.cbseDetails);
@@ -337,8 +336,8 @@ router.put('/:id', authorize('students.manage'), validate(studentBody), async (r
     };
     await upsertProfile(conn, id, profileData, profileBefore);
     await conn.query(
-      'UPDATE student_profiles SET faculty_advisor = ?, cgpa = ?, scholarship = ?, first_graduate = ?, distance_from_home_km = ? WHERE student_id = ?',
-      [b.facultyAdvisor || null, b.cgpa ?? null, b.scholarship || null, b.firstGraduate ? 1 : 0, b.distanceFromHomeKm ?? null, id]);
+      'UPDATE student_profiles SET faculty_advisor = ?, scholarship = ?, first_graduate = ?, distance_from_home_km = ? WHERE student_id = ?',
+      [b.facultyAdvisor || null, b.scholarship || null, b.firstGraduate ? 1 : 0, b.distanceFromHomeKm ?? null, id]);
 
     if (b.studentType === 'NS-CBSE' && b.cbseDetails) {
       await upsertCbseDetails(conn, id, b.cbseDetails);

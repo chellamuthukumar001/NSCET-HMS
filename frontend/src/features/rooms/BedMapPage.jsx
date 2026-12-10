@@ -445,7 +445,7 @@ export default function BedMapPage() {
                                     {r.attachedBath && <Bath className="h-3.5 w-3.5 text-slate-400" aria-label="Attached Bath" />}
                                   </div>
                                   <span className="text-[11px] font-medium text-brand-700">
-                                    {r.category} · {label(r.type)}
+                                    {r.category} · {label(r.type)}{r.annualFee ? ` · ₹${Number(r.annualFee).toLocaleString('en-IN')}` : ''}
                                   </span>
                                 </div>
                                 <div className="text-right">

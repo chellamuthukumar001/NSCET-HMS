@@ -115,27 +115,40 @@ router.get('/security', authorize('security.dashboard'), async (req, res) => {
   });
 });
 
-/** GET /api/dashboard/staff  my assigned work */
+/** GET /api/dashboard/staff  my assigned work, queries, attendance and mess billing */
 router.get('/staff', async (req, res) => {
   const ids = req.user.hostelIds.length ? req.user.hostelIds : [0];
-  const [complaints, maintenance, attendance] = await Promise.all([
+  const [complaints, maintenance, attendance, messBills, staffMessToday] = await Promise.all([
     db.query(
       `SELECT c.id, c.complaint_code, c.title, c.priority, c.status, c.sla_due_at, r.room_number, h.code AS hostel_code,
-              (c.sla_due_at < NOW()) AS sla_breached
+              (c.sla_due_at < NOW()) AS sla_breached, (c.assigned_to = ?) AS is_mine
          FROM complaints c JOIN hostels h ON h.id = c.hostel_id LEFT JOIN rooms r ON r.id = c.room_id
-        WHERE c.assigned_to = ? AND c.status IN ('assigned','in_progress') ORDER BY c.sla_due_at`, [req.user.id]),
+        WHERE (c.assigned_to = ? OR c.hostel_id IN (?)) AND c.status IN ('pending','assigned','in_progress')
+        ORDER BY is_mine DESC, c.sla_due_at LIMIT 20`, [req.user.id, req.user.id, ids]),
     db.query(
       `SELECT m.id, m.request_code, m.title, m.priority, m.status, r.room_number, h.code AS hostel_code, m.created_at
          FROM maintenance_requests m JOIN hostels h ON h.id = m.hostel_id LEFT JOIN rooms r ON r.id = m.room_id
         WHERE m.status IN ('open','in_progress') AND (m.assigned_to = ? OR (m.assigned_to IS NULL AND m.hostel_id IN (?)))
         ORDER BY FIELD(m.priority,'critical','high','medium','low'), m.created_at`, [req.user.id, ids]),
     db.query(
-      `SELECT h.id, h.code, h.name, COUNT(ra.id) AS residents, COUNT(a.id) AS marked
+      `SELECT h.id, h.code, h.name, COUNT(DISTINCT ra.id) AS residents,
+              COUNT(DISTINCT IF(att.session = 'Morning', att.student_id, NULL)) AS morning_marked,
+              COUNT(DISTINCT IF(att.session = 'Evening', att.student_id, NULL)) AS evening_marked,
+              COUNT(DISTINCT a.id) AS marked
          FROM hostels h LEFT JOIN room_allocations ra ON ra.hostel_id = h.id AND ra.status = 'active'
+         LEFT JOIN attendance_sessions att ON att.student_id = ra.student_id AND att.attendance_date = CURDATE()
          LEFT JOIN attendance a ON a.student_id = ra.student_id AND a.attendance_date = CURDATE()
         WHERE h.id IN (?) GROUP BY h.id`, [ids]),
+    db.query(
+      `SELECT id, bill_code, month_year, bill_type, total_members, total_amount, status, created_at
+         FROM mess_bills ORDER BY created_at DESC LIMIT 6`),
+    db.one(
+      `SELECT COUNT(*) AS marked,
+              SUM(session = 'Morning' AND status = 'Present') AS morning_present,
+              SUM(session = 'Evening' AND status = 'Present') AS evening_present
+         FROM mess_staff_attendance WHERE attendance_date = CURDATE()`),
   ]);
-  ok(res, { complaints, maintenance, attendance });
+  ok(res, { complaints, maintenance, attendance, messBills, staffMessToday });
 });
 
 module.exports = router;

@@ -129,11 +129,11 @@ async function run() {
   await db.query('DELETE FROM students WHERE id IN (?, ?)', [student1Id, student2Id]);
   await db.query('DELETE FROM users WHERE id IN (?, ?)', [u1.insertId, u2.insertId]);
 
-  // Reset feature flag to 'false' (Rule 5: default OFF until user turns it on)
-  await db.query("UPDATE system_settings SET setting_value = 'false' WHERE setting_key = 'feature_new_admission_flow'");
+  // Restore feature flag to 'true' for live NSCET admission -> room category -> fee allocation flow
+  await db.query("UPDATE system_settings SET setting_value = 'true' WHERE setting_key = 'feature_new_admission_flow'");
   invalidate();
 
-  console.log('✔ Cleanup completed. Feature flag reset to default "false".');
+  console.log('✔ Cleanup completed. Feature flag restored to "true".');
   console.log('--- Step 4 Verification Complete: ALL TESTS PASSED ---');
   process.exit(0);
 }

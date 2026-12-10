@@ -23,7 +23,14 @@ const roomBody = z.object({
   capacity: z.coerce.number().int().min(1).max(20),
   isAc: z.coerce.boolean().default(false),
   attachedBath: z.coerce.boolean().default(false),
+  annualFee: z.coerce.number().min(0).max(1000000).optional().nullable(),
 });
+
+const defaultRoomFee = (cat, isAc, attachedBath) => {
+  if (cat === 'AC Room' || isAc) return 132300;
+  if (cat === 'Attached Toilet' || attachedBath) return 88300;
+  return 69800;
+};
 
 const bedCode = (hostelCode, floorNo, roomNo, n) => `${hostelCode}-${floorNo}-${roomNo}-B${n}`;
 
@@ -69,7 +76,7 @@ router.get('/available', authorize('allocations.manage', 'hostels.view'), async 
     .addIf(req.query.gender, 'h.gender IN (?, \'co-ed\')', req.query.gender);
   scopeHostel(where, req.user, 'r.hostel_id');
   ok(res, await db.query(
-    `SELECT r.id, r.room_number, r.room_type, r.room_category, r.capacity, r.current_occupancy, r.is_ac, r.attached_bath,
+    `SELECT r.id, r.room_number, r.room_type, r.room_category, r.capacity, r.current_occupancy, r.is_ac, r.attached_bath, r.annual_fee,
             h.id AS hostel_id, h.name AS hostel_name, h.code AS hostel_code, h.gender, f.floor_number, f.label AS floor_label,
             COUNT(b.id) AS available_beds
        FROM rooms r JOIN hostels h ON h.id = r.hostel_id JOIN floors f ON f.id = r.floor_id
@@ -122,19 +129,20 @@ router.post('/', authorize('hostels.manage'), validate(roomBody), async (req, re
   if (!floor) throw badRequest('Floor does not belong to the selected hostel', 'INVALID_FLOOR');
   if (b.roomType === 'single' && b.capacity !== 1) throw badRequest('A single room must have capacity 1', 'INVALID_CAPACITY');
   const category = b.roomCategory || (b.isAc ? 'AC Room' : (b.attachedBath ? 'Attached Toilet' : 'Normal Room'));
+  const annualFee = b.annualFee !== undefined && b.annualFee !== null ? Number(b.annualFee) : defaultRoomFee(category, b.isAc, b.attachedBath);
   const id = await db.transaction(async (conn) => {
     const [r] = await conn.query(
-      'INSERT INTO rooms (hostel_id, floor_id, room_number, room_type, room_category, capacity, is_ac, attached_bath) VALUES (?,?,?,?,?,?,?,?)',
-      [b.hostelId, b.floorId, b.roomNumber, b.roomType, category, b.capacity, b.isAc ? 1 : 0, b.attachedBath ? 1 : 0]);
+      'INSERT INTO rooms (hostel_id, floor_id, room_number, room_type, room_category, capacity, is_ac, attached_bath, annual_fee) VALUES (?,?,?,?,?,?,?,?,?)',
+      [b.hostelId, b.floorId, b.roomNumber, b.roomType, category, b.capacity, b.isAc ? 1 : 0, b.attachedBath ? 1 : 0, annualFee]);
     await createBeds(conn, { id: r.insertId, room_number: b.roomNumber, status: 'active' }, 1, b.capacity);
-    await audit(req, { action: 'ROOM_CREATED', module: 'rooms', recordId: r.insertId, summary: `Created room ${b.roomNumber} (${category}) with ${b.capacity} beds`, newValue: b }, conn);
+    await audit(req, { action: 'ROOM_CREATED', module: 'rooms', recordId: r.insertId, summary: `Created room ${b.roomNumber} (${category}, ₹${annualFee}) with ${b.capacity} beds`, newValue: b }, conn);
     return r.insertId;
   });
   created(res, { id });
 });
 
-/** PUT /api/rooms/:id  update type / capacity / amenities. Capacity can only shrink by removing free beds. */
-router.put('/:id', authorize('hostels.manage'), validate(roomBody.pick({ roomType: true, roomCategory: true, capacity: true, isAc: true, attachedBath: true })), async (req, res) => {
+/** PUT /api/rooms/:id  update type / capacity / amenities / fee. Capacity can only shrink by removing free beds. */
+router.put('/:id', authorize('hostels.manage'), validate(roomBody.pick({ roomType: true, roomCategory: true, capacity: true, isAc: true, attachedBath: true, annualFee: true })), async (req, res) => {
   const b = req.body;
   const result = await db.transaction(async (conn) => {
     const room = await db.one('SELECT * FROM rooms WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [req.params.id], conn);
@@ -157,8 +165,9 @@ router.put('/:id', authorize('hostels.manage'), validate(roomBody.pick({ roomTyp
       await conn.query('DELETE FROM beds WHERE id IN (?)', [removable.map((x) => x.id)]);
     }
     const category = b.roomCategory || (b.isAc ? 'AC Room' : (b.attachedBath ? 'Attached Toilet' : 'Normal Room'));
-    await conn.query('UPDATE rooms SET room_type=?, room_category=?, capacity=?, is_ac=?, attached_bath=? WHERE id=?',
-      [b.roomType, category, b.capacity, b.isAc ? 1 : 0, b.attachedBath ? 1 : 0, room.id]);
+    const annualFee = b.annualFee !== undefined && b.annualFee !== null ? Number(b.annualFee) : (room.annual_fee ?? defaultRoomFee(category, b.isAc, b.attachedBath));
+    await conn.query('UPDATE rooms SET room_type=?, room_category=?, capacity=?, is_ac=?, attached_bath=?, annual_fee=? WHERE id=?',
+      [b.roomType, category, b.capacity, b.isAc ? 1 : 0, b.attachedBath ? 1 : 0, annualFee, room.id]);
     await audit(req, { action: 'ROOM_UPDATED', module: 'rooms', recordId: room.id, summary: `Updated room ${room.room_number}`, oldValue: room, newValue: b }, conn);
     return { id: room.id };
   });

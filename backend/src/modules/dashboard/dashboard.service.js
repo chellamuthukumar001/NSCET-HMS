@@ -189,14 +189,30 @@ async function charts(ids) {
 async function commandCenter(user, hostelId) {
   const ids = await resolveHostels(user, hostelId);
   const hostels = await db.query('SELECT id, code, name, gender FROM hostels WHERE id IN (?) ORDER BY code', [ids]);
-  const [k, actions, c, health] = await Promise.all([
+  const [k, actions, c, health, pendingVisitors] = await Promise.all([
     kpis(ids), actionItems(ids), charts(ids),
     Promise.all(hostels.map(async (h) => ({ ...h, ...(await hostelHealth(h.id)) }))),
+    db.query(
+      `SELECT ve.id, ve.pass_code, v.name AS visitor_name, v.phone AS visitor_phone, ve.relationship, ve.purpose,
+              ve.visit_date, ve.from_time, ve.to_time, ve.expected_at, ve.approval_status, ve.created_at,
+              s.id AS student_id, s.name AS student_name, s.register_number, h.code AS hostel_code, h.name AS hostel_name, r.room_number
+         FROM visitor_entries ve
+         JOIN visitors v ON v.id = ve.visitor_id
+         JOIN students s ON s.id = ve.student_id
+         JOIN hostels h ON h.id = ve.hostel_id
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+         LEFT JOIN rooms r ON r.id = ra.room_id
+        WHERE ve.hostel_id IN (?) AND ve.approval_status = 'pending' AND ve.status = 'expected'
+        ORDER BY COALESCE(ve.visit_date, DATE(ve.expected_at), DATE(ve.created_at)), ve.from_time, ve.created_at
+        LIMIT 20`,
+      [ids],
+    ),
   ]);
   return {
     generatedAt: new Date().toISOString(),
     hostels,
-    kpis: k,
+    kpis: { ...k, pendingVisitors: pendingVisitors.length },
+    pendingVisitors,
     exceptions: {
       absentToday: k.absentToday, overdueReturns: k.overdueReturns, slaBreached: k.slaBreached, feeOverdue: k.feeOverdue,
       notMarked: k.notMarked, staleMaintenance: k.staleMaintenance, unassignedComplaints: k.unassignedComplaints,

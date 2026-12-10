@@ -46,6 +46,7 @@ const PERMISSIONS = {
   'reports.view': ['reports', 'View and export reports'],
   'parent.portal': ['parents', "View linked children's hostel records (read-only)"],
   'parents.manage': ['parents', 'Create parent accounts and link them to students'],
+  'mess.manage': ['mess', 'Manage mess menu, mess accounts, billing and staff attendance'],
 };
 
 const ALL = Object.keys(PERMISSIONS);
@@ -65,7 +66,7 @@ const ROLES = {
       'attendance.mark', 'attendance.view', 'attendance.resolve',
       'leaves.review', 'leaves.view', 'leaves.mark_return',
       'complaints.view_all', 'complaints.assign', 'complaints.work',
-      'maintenance.view', 'maintenance.manage', 'fees.view_all', 'fees.concession_approve',
+      'maintenance.view', 'maintenance.manage', 'fees.view_all', 'fees.concession_approve', 'mess.manage',
       'visitors.view', 'visitors.manage', 'security.dashboard',
       'activities.view', 'activities.manage', 'announcements.view', 'announcements.manage', 'reports.view',
     ],
@@ -79,7 +80,7 @@ const ROLES = {
       'attendance.mark', 'attendance.view', 'attendance.resolve',
       'leaves.review', 'leaves.view', 'leaves.mark_return',
       'complaints.view_all', 'complaints.assign', 'complaints.work',
-      'maintenance.view', 'maintenance.manage', 'fees.view_all', 'payments.record',
+      'maintenance.view', 'maintenance.manage', 'fees.view_all', 'payments.record', 'mess.manage',
       'visitors.view', 'visitors.manage', 'security.dashboard',
       'activities.view', 'activities.manage', 'announcements.view', 'announcements.manage', 'reports.view',
     ],
@@ -88,7 +89,7 @@ const ROLES = {
     label: 'Accounts Personnel',
     description: 'Fee configuration, payment entries, concessions and outstanding dues',
     permissions: [
-      'dashboard.accounts', 'fees.view_all', 'fees.manage', 'payments.record', 'exits.manage',
+      'dashboard.accounts', 'fees.view_all', 'fees.manage', 'payments.record', 'exits.manage', 'mess.manage',
       'students.view', 'hostels.view', 'reports.view', 'announcements.view',
     ],
   },
@@ -97,8 +98,8 @@ const ROLES = {
     description: 'Assigned maintenance and operational activities',
     permissions: [
       'hostels.view', 'students.view', 'attendance.mark', 'attendance.view',
-      'complaints.work', 'maintenance.view', 'maintenance.manage',
-      'visitors.view', 'visitors.manage', 'leaves.mark_return',
+      'complaints.view_all', 'complaints.work', 'maintenance.view', 'maintenance.manage',
+      'mess.manage', 'visitors.view', 'visitors.manage', 'leaves.mark_return',
       'activities.view', 'announcements.view',
     ],
   },

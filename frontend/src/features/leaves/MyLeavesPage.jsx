@@ -16,11 +16,11 @@ import { leaveSchema } from '../../validations/schemas';
 import { fmtDate, fmtDateTime, label, todayStr, addDaysStr } from '../../utils/format';
 import { LeaveDrawer } from './LeavesPage';
 
-function ApplyLeave({ onClose, onDone, guardian }) {
+function ApplyLeave({ onClose, onDone, guardian, initialType = 'home' }) {
   const [file, setFile] = useState(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(leaveSchema),
-    defaultValues: { leaveType: 'home', fromDate: addDaysStr(todayStr(), 1), toDate: addDaysStr(todayStr(), 2), expectedReturnAt: `${addDaysStr(todayStr(), 2)}T19:00`, guardianContact: guardian?.parent_phone || '', emergencyContact: guardian?.emergency_contact_phone || '' },
+    defaultValues: { leaveType: ['home', 'medical', 'on_duty', 'academic', 'personal', 'emergency'].includes(initialType) ? initialType : 'home', fromDate: addDaysStr(todayStr(), 1), toDate: addDaysStr(todayStr(), 2), expectedReturnAt: `${addDaysStr(todayStr(), 2)}T19:00`, guardianContact: guardian?.parent_phone || '', emergencyContact: guardian?.emergency_contact_phone || '' },
   });
   const submit = async (v) => {
     const fd = new FormData();
@@ -30,7 +30,7 @@ function ApplyLeave({ onClose, onDone, guardian }) {
   };
   const e = (k) => errors[k]?.message;
   return (
-    <Modal open onClose={onClose} size="lg" title="Apply for leave" description="Your warden reviews the request; attendance reflects approved leave automatically."
+    <Modal open onClose={onClose} size="lg" title="Apply for Leave / On Duty (OD)" description="Your warden reviews the request; attendance reflects approved leave and OD automatically."
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" form="leave-form" loading={isSubmitting}>Submit request</Button></>}>
       <form id="leave-form" onSubmit={handleSubmit(submit)} className="grid gap-4 sm:grid-cols-2" noValidate>
         <Select label="Leave type" options={[
@@ -71,10 +71,10 @@ export default function MyLeavesPage() {
   };
   return (
     <div>
-      <PageHeader title="My Leave" subtitle="Apply for leave and track approvals" actions={<Button size="sm" icon={Plus} disabled={me.data && !resident} title={!resident ? 'Only hostel residents can apply' : undefined} onClick={() => setApplying(true)}>Apply for leave</Button>} />
+      <PageHeader title="My Leave & On Duty (OD)" subtitle="Apply for leave or On Duty (OD) and track warden approvals" actions={<Button size="sm" icon={Plus} disabled={me.data && !resident} title={!resident ? 'Only hostel residents can apply' : undefined} onClick={() => setApplying(true)}>Apply Leave / OD</Button>} />
       <div className="card">
         <DataTable rows={data} loading={loading} error={error} onRetry={reload} onRowClick={(r) => setViewing(r.id)} columns={[
-          { key: 'leave_code', header: 'Leave', render: (r) => <span className="font-medium">{r.leave_code}<span className="block text-xs font-normal text-slate-500">{label(r.leave_type)}</span></span> },
+          { key: 'leave_code', header: 'Leave / OD', render: (r) => <span className="font-medium">{r.leave_code}<span className="block text-xs font-normal text-slate-500">{r.leave_type === 'on_duty' ? 'On Duty (OD)' : label(r.leave_type)}</span></span> },
           { key: 'period', header: 'Period', render: (r) => `${fmtDate(r.from_date)} → ${fmtDate(r.to_date)}` },
           { key: 'ret', header: 'Return by', hideOnMobile: true, render: (r) => fmtDateTime(r.expected_return_at) },
           { key: 'destination', header: 'Destination', hideOnMobile: true },
@@ -83,7 +83,7 @@ export default function MyLeavesPage() {
         ]} />
         <Pagination meta={meta} onPage={(page) => setQ({ page })} />
       </div>
-      {applying && <ApplyLeave guardian={me.data?.student} onClose={() => setApplying(false)} onDone={() => { setApplying(false); reload(); }} />}
+      {applying && <ApplyLeave initialType={params.get('type') || 'home'} guardian={me.data?.student} onClose={() => setApplying(false)} onDone={() => { setApplying(false); reload(); }} />}
       <ConfirmDialog open={!!cancel} onClose={() => setCancel(null)} onConfirm={doCancel} loading={pending} tone="danger" title={`Cancel ${cancel?.leave_code}?`} confirmLabel="Cancel leave" reasonLabel="Reason (optional)" reasonRequired={false} />
       <LeaveDrawer id={viewing} onClose={() => setViewing(null)} />
     </div>

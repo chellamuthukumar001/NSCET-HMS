@@ -24,14 +24,22 @@ const CAP = { single: 1, double: 2, triple: 3, quad: 4, dormitory: 6 };
 
 function RoomForm({ hostel, room, onClose, onSaved }) {
   const { register, handleSubmit, watch, setValue, formState: { isSubmitting } } = useForm({
-    defaultValues: room ? { roomType: room.room_type, capacity: room.capacity, isAc: !!room.is_ac, attachedBath: !!room.attached_bath }
-      : { floorId: hostel.floors[0]?.id, roomType: 'triple', capacity: 3, isAc: false, attachedBath: false },
+    defaultValues: room ? { roomType: room.room_type, roomCategory: room.room_category || 'Normal Room', capacity: room.capacity, isAc: !!room.is_ac, attachedBath: !!room.attached_bath, annualFee: room.annual_fee ?? '' }
+      : { floorId: hostel.floors[0]?.id, roomType: 'triple', roomCategory: 'Normal Room', capacity: 3, isAc: false, attachedBath: false, annualFee: 69800 },
   });
   const type = watch('roomType');
   const submit = async (v) => {
     try {
-      if (room) await api.put(`/rooms/${room.id}`, { roomType: v.roomType, capacity: Number(v.capacity), isAc: v.isAc, attachedBath: v.attachedBath });
-      else await api.post('/rooms', { ...v, hostelId: hostel.id, floorId: Number(v.floorId), capacity: Number(v.capacity) });
+      const payload = {
+        roomType: v.roomType,
+        roomCategory: v.roomCategory,
+        capacity: Number(v.capacity),
+        isAc: v.isAc,
+        attachedBath: v.attachedBath,
+        annualFee: v.annualFee !== '' && v.annualFee !== null ? Number(v.annualFee) : undefined,
+      };
+      if (room) await api.put(`/rooms/${room.id}`, payload);
+      else await api.post('/rooms', { ...v, ...payload, hostelId: hostel.id, floorId: Number(v.floorId) });
       toast.success(room ? 'Room updated' : 'Room and beds created');
       onSaved();
     } catch (err) { toast.error(err.message); }
@@ -43,7 +51,9 @@ function RoomForm({ hostel, room, onClose, onSaved }) {
         {!room && <Select label="Floor" options={hostel.floors.map((f) => ({ value: f.id, label: f.label }))} {...register('floorId')} />}
         {!room && <Input label="Room number" required placeholder="e.g. 204" {...register('roomNumber', { required: true })} />}
         <Select label="Room type" options={Object.keys(CAP).map((t) => ({ value: t, label: label(t) }))} {...register('roomType', { onChange: (e) => setValue('capacity', CAP[e.target.value]) })} />
+        <Select label="Room category" options={[{ value: 'AC Room', label: 'AC Room' }, { value: 'Attached Toilet', label: 'Attached Toilet' }, { value: 'Normal Room', label: 'Normal Room' }]} {...register('roomCategory')} />
         <Input label="Capacity (beds)" type="number" min={1} max={20} readOnly={type === 'single'} {...register('capacity')} />
+        <Input label="Annual room fee (₹)" type="number" min={0} step="100" {...register('annualFee')} />
         <Checkbox label="Air-conditioned" {...register('isAc')} />
         <Checkbox label="Attached bathroom" {...register('attachedBath')} />
       </form>
@@ -123,7 +133,8 @@ export default function HostelDetailPage() {
         </FilterBar>
         <DataTable rows={rooms.data} loading={rooms.loading} error={rooms.error} onRetry={rooms.reload} onRowClick={(r) => setRoomId(r.id)} columns={[
           { key: 'room_number', header: 'Room', render: (r) => <span className="font-medium text-slate-800">{r.room_number}<span className="block text-xs font-normal text-slate-500">{r.floor_label}</span></span> },
-          { key: 'room_type', header: 'Type', render: (r) => `${label(r.room_type)}${r.is_ac ? ' · AC' : ''}` },
+          { key: 'room_type', header: 'Category & Type', render: (r) => <span><span className="font-medium text-slate-800">{r.room_category || label(r.room_type)}</span><span className="block text-xs text-slate-500">{label(r.room_type)}{r.is_ac ? ' · AC' : ''}{r.attached_bath ? ' · Attached Bath' : ''}</span></span> },
+          { key: 'annual_fee', header: 'Annual Fee', render: (r) => r.annual_fee ? <span className="font-semibold text-brand-700 tabular-nums">₹{Number(r.annual_fee).toLocaleString('en-IN')}</span> : '—' },
           { key: 'occ', header: 'Occupancy', render: (r) => <span className="tabular-nums">{r.current_occupancy}/{r.capacity}</span> },
           { key: 'available_beds', header: 'Free beds', render: (r) => (r.status === 'active' ? <b className={r.available_beds ? 'text-emerald-700' : 'text-slate-400'}>{r.available_beds}</b> : '—') },
           { key: 'status', header: 'Status', render: (r) => <div className="flex flex-wrap gap-1"><StatusBadge status={r.status} />{r.open_maintenance > 0 && <Badge tone="yellow">{r.open_maintenance} open task</Badge>}</div> },
