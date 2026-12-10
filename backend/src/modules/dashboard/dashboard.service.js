@@ -3,12 +3,13 @@ const { pct, toDateStr, addDays } = require('../../utils/helpers');
 const { forbidden } = require('../../utils/AppError');
 const { getNumber } = require('../../services/settings');
 const { FEE_STATUS_SQL } = require('../fees/fees.service');
+const { isAdmin } = require('../../utils/scope');
 const { hostelHealth } = require('./health.service');
 
 // Resolves which hostels the dashboard covers (optionally narrowed by ?hostelId).
 async function resolveHostels(user, hostelId) {
   let ids;
-  if (user.role === 'super_admin') ids = (await db.query('SELECT id FROM hostels WHERE deleted_at IS NULL')).map((h) => h.id);
+  if (isAdmin(user)) ids = (await db.query('SELECT id FROM hostels WHERE deleted_at IS NULL')).map((h) => h.id);
   else ids = [...user.hostelIds];
   if (hostelId) {
     if (!ids.includes(Number(hostelId))) throw forbidden('Hostel outside your scope');
@@ -206,4 +207,172 @@ async function commandCenter(user, hostelId) {
   };
 }
 
-module.exports = { resolveHostels, kpis, actionItems, charts, commandCenter };
+/** Consolidated institutional overview for Management (Section 5.9). */
+async function managementDashboard(user, hostelId) {
+  const ids = await resolveHostels(user, hostelId);
+  const [hostels, k, c, blockOccupancy, departmentStrength, wingStrength, monthlyCollections, semesterCollections, pendingConcessions] = await Promise.all([
+    db.query('SELECT id, code, name, gender FROM hostels WHERE id IN (?) ORDER BY code', [ids]),
+    kpis(ids),
+    charts(ids),
+    db.query(
+      `SELECT h.id, h.code, h.name, h.gender,
+              COUNT(DISTINCT r.id) AS total_rooms,
+              COUNT(b.id) AS total_beds,
+              SUM(b.status = 'occupied') AS occupied_beds,
+              SUM(b.status = 'available' AND r.status = 'active') AS available_beds,
+              SUM(b.status IN ('maintenance','blocked') OR (b.status = 'available' AND r.status <> 'active')) AS unavailable_beds,
+              ROUND(100 * SUM(b.status = 'occupied') / NULLIF(SUM(b.status IN ('occupied','available','reserved')), 0), 1) AS occupancy_pct
+         FROM hostels h
+         LEFT JOIN rooms r ON r.hostel_id = h.id AND r.deleted_at IS NULL AND r.status <> 'inactive'
+         LEFT JOIN beds b ON b.room_id = r.id
+        WHERE h.id IN (?)
+        GROUP BY h.id
+        ORDER BY h.code`, [ids]),
+    db.query(
+      `SELECT d.short_name AS department, d.degree,
+              COUNT(DISTINCT s.id) AS total_students,
+              COUNT(DISTINCT IF(ra.hostel_id IN (?), s.id, NULL)) AS residents
+         FROM departments d
+         LEFT JOIN students s ON s.department_id = d.id AND s.deleted_at IS NULL
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+        GROUP BY d.id
+       HAVING total_students > 0 OR residents > 0
+        ORDER BY residents DESC, d.short_name ASC`, [ids]),
+    db.query(
+      `SELECT s.student_type, s.gender, COUNT(DISTINCT s.id) AS total_students,
+              COUNT(DISTINCT IF(ra.hostel_id IN (?), s.id, NULL)) AS residents
+         FROM students s
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+        WHERE s.deleted_at IS NULL
+        GROUP BY s.student_type, s.gender`, [ids]),
+    db.query(
+      `SELECT DATE_FORMAT(p.paid_at, '%Y-%m') AS month, COUNT(p.id) AS receipts, COALESCE(SUM(p.amount), 0) AS collected
+         FROM payments p
+         JOIN students s ON s.id = p.student_id
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+        WHERE (ra.hostel_id IN (?) OR ra.id IS NULL) AND p.paid_at >= DATE_SUB(CURDATE(), INTERVAL 11 MONTH)
+        GROUP BY DATE_FORMAT(p.paid_at, '%Y-%m')
+        ORDER BY month ASC`, [ids]),
+    db.query(
+      `SELECT sf.academic_year,
+              IF(s.student_type = 'NS-CBSE', 'NS-CBSE', CONCAT('Sem ', s.semester)) AS semester_label,
+              COALESCE(SUM(sf.total_amount - sf.discount), 0) AS billed,
+              COALESCE(SUM(sf.amount_paid), 0) AS collected,
+              COALESCE(SUM(IF(sf.waived = 0, sf.total_amount - sf.discount - sf.amount_paid, 0)), 0) AS outstanding
+         FROM student_fees sf
+         JOIN students s ON s.id = sf.student_id
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+        WHERE (ra.hostel_id IN (?) OR ra.id IS NULL)
+        GROUP BY sf.academic_year, semester_label
+        ORDER BY sf.academic_year DESC, semester_label ASC
+        LIMIT 10`, [ids]),
+    db.one("SELECT COUNT(*) AS n FROM fee_concession_requests WHERE status = 'pending'"),
+  ]);
+
+  const health = await Promise.all(hostels.map(async (h) => ({ ...h, ...(await hostelHealth(h.id)) })));
+  const n = (v) => Number(v || 0);
+  const totalStudents = wingStrength.reduce((acc, w) => acc + n(w.total_students), 0);
+
+  return {
+    generatedAt: new Date().toISOString(),
+    hostels,
+    summary: { ...k, totalStudents, pendingConcessions: n(pendingConcessions?.n) },
+    blockOccupancy: blockOccupancy.map((b) => ({
+      ...b,
+      total_rooms: n(b.total_rooms),
+      total_beds: n(b.total_beds),
+      occupied_beds: n(b.occupied_beds),
+      available_beds: n(b.available_beds),
+      unavailable_beds: n(b.unavailable_beds),
+      occupancy_pct: n(b.occupancy_pct),
+    })),
+    departmentStrength: departmentStrength.map((d) => ({ ...d, total_students: n(d.total_students), residents: n(d.residents) })),
+    wingStrength: wingStrength.map((w) => ({ ...w, total_students: n(w.total_students), residents: n(w.residents) })),
+    monthlyCollections: monthlyCollections.map((m) => ({ ...m, receipts: n(m.receipts), collected: n(m.collected) })),
+    semesterCollections: semesterCollections.map((s) => ({ ...s, billed: n(s.billed), collected: n(s.collected), outstanding: n(s.outstanding) })),
+    health,
+    charts: c,
+  };
+}
+
+/** Accounts Personnel Dashboard: fee configuration, payments, dues, concessions and collection trends. */
+async function accountsDashboard(user, hostelId) {
+  const ids = await resolveHostels(user, hostelId);
+  const [k, monthlyCollections, paymentModes, pendingConcessions, recentPayments, overdueTop] = await Promise.all([
+    kpis(ids),
+    db.query(
+      `SELECT DATE_FORMAT(p.paid_at, '%Y-%m') AS month, COUNT(p.id) AS receipts, COALESCE(SUM(p.amount), 0) AS collected
+         FROM payments p
+         JOIN students s ON s.id = p.student_id
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+        WHERE (ra.hostel_id IN (?) OR ra.id IS NULL) AND p.paid_at >= DATE_SUB(CURDATE(), INTERVAL 11 MONTH)
+        GROUP BY DATE_FORMAT(p.paid_at, '%Y-%m')
+        ORDER BY month ASC`, [ids]),
+    db.query(
+      `SELECT UPPER(p.payment_mode) AS name, COALESCE(SUM(p.amount), 0) AS value
+         FROM payments p
+         JOIN students s ON s.id = p.student_id
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+        WHERE (ra.hostel_id IN (?) OR ra.id IS NULL)
+        GROUP BY p.payment_mode
+        ORDER BY value DESC`, [ids]),
+    db.query(
+      `SELECT fcr.id, fcr.concession_type, fcr.requested_discount, fcr.waive_fee, fcr.reason, fcr.created_at,
+              s.name AS student_name, s.register_number, COALESCE(fs2.name, fs.name) AS fee_name, reqU.name AS requested_by_name
+         FROM fee_concession_requests fcr
+         JOIN student_fees sf ON sf.id = fcr.student_fee_id
+         JOIN students s ON s.id = fcr.student_id
+         LEFT JOIN fee_structures fs ON fs.id = sf.fee_structure_id
+         LEFT JOIN fee_structures_v2 fs2 ON fs2.id = sf.fee_structure_v2_id
+         JOIN users reqU ON reqU.id = fcr.requested_by
+        WHERE fcr.status = 'pending'
+        ORDER BY fcr.created_at DESC LIMIT 10`),
+    db.query(
+      `SELECT p.id, p.receipt_number, p.amount, p.payment_mode, p.transaction_id, p.paid_at,
+              s.id AS student_id, s.name AS student_name, s.register_number, COALESCE(fs2.name, fs.name) AS fee_name
+         FROM payments p
+         JOIN students s ON s.id = p.student_id
+         JOIN student_fees sf ON sf.id = p.student_fee_id
+         LEFT JOIN fee_structures fs ON fs.id = sf.fee_structure_id
+         LEFT JOIN fee_structures_v2 fs2 ON fs2.id = sf.fee_structure_v2_id
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+        WHERE (ra.hostel_id IN (?) OR ra.id IS NULL)
+        ORDER BY p.paid_at DESC LIMIT 10`, [ids]),
+    db.query(
+      `SELECT sf.id, sf.student_id, s.name AS student_name, s.register_number, d.short_name AS department,
+              COALESCE(fs2.name, fs.name) AS fee_name, sf.due_date,
+              (sf.total_amount - sf.discount - sf.amount_paid) AS balance,
+              DATEDIFF(CURDATE(), sf.due_date) AS days_overdue
+         FROM student_fees sf
+         JOIN students s ON s.id = sf.student_id
+         JOIN departments d ON d.id = s.department_id
+         LEFT JOIN fee_structures fs ON fs.id = sf.fee_structure_id
+         LEFT JOIN fee_structures_v2 fs2 ON fs2.id = sf.fee_structure_v2_id
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+        WHERE (ra.hostel_id IN (?) OR ra.id IS NULL) AND ${FEE_STATUS_SQL} = 'overdue'
+        ORDER BY balance DESC, days_overdue DESC LIMIT 10`, [ids]),
+  ]);
+
+  const n = (v) => Number(v || 0);
+  return {
+    generatedAt: new Date().toISOString(),
+    summary: {
+      feeBilled: k.feeBilled,
+      feeCollected: k.feeCollected,
+      feeOutstanding: k.feeOutstanding,
+      feeOverdueAmount: k.feeOverdueAmount,
+      feeOverdue: k.feeOverdue,
+      feePartial: k.feePartial,
+      feeDueSoon: k.feeDueSoon,
+      feeCollectionRate: k.feeCollectionRate,
+      pendingConcessions: pendingConcessions.length,
+    },
+    monthlyCollections: monthlyCollections.map((m) => ({ ...m, receipts: n(m.receipts), collected: n(m.collected) })),
+    paymentModes: paymentModes.map((m) => ({ name: m.name, value: n(m.value) })),
+    pendingConcessions,
+    recentPayments,
+    overdueTop,
+  };
+}
+
+module.exports = { resolveHostels, kpis, actionItems, charts, commandCenter, managementDashboard, accountsDashboard };

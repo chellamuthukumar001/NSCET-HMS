@@ -20,7 +20,7 @@ async function studentOverview(studentId) {
 
   const monthStart = toDateStr(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
-  const [allocation, application, fees, attendance, leaves, complaints, transfers, exitRecord, visitors, cbseDetails] = await Promise.all([
+  const [allocation, applications, fees, attendance, leaves, complaints, transfers, exitRecord, visitors, cbseDetails] = await Promise.all([
     db.one(
       `SELECT ra.id, ra.allocated_at, ra.academic_year, b.id AS bed_id, b.bed_code, b.bed_number, r.id AS room_id, r.room_number, r.room_type,
               r.is_ac, r.attached_bath, r.status AS room_status, f.floor_number, f.label AS floor_label,
@@ -31,15 +31,21 @@ async function studentOverview(studentId) {
          FROM room_allocations ra JOIN beds b ON b.id = ra.bed_id JOIN rooms r ON r.id = ra.room_id
          JOIN floors f ON f.id = r.floor_id JOIN hostels h ON h.id = ra.hostel_id LEFT JOIN users w ON w.id = h.warden_id
         WHERE ra.student_id = ? AND ra.status = 'active'`, [studentId]),
-    db.one(
-      `SELECT a.id, a.application_code, a.academic_year, a.status, a.remarks, a.created_at, h.name AS preferred_hostel
-         FROM hostel_applications a LEFT JOIN hostels h ON h.id = a.preferred_hostel_id
-        WHERE a.student_id = ? ORDER BY a.created_at DESC LIMIT 1`, [studentId]),
     db.query(
-      `SELECT sf.id, sf.academic_year, fs.name AS fee_name, fs.hostel_fee, fs.mess_fee, fs.maintenance_fee, fs.security_deposit, fs.other_fee,
+      `SELECT a.id, a.application_code, a.academic_year, a.status, a.preferred_room_type, a.preferred_room_category, a.remarks, a.created_at, a.reviewed_at, h.name AS preferred_hostel
+         FROM hostel_applications a LEFT JOIN hostels h ON h.id = a.preferred_hostel_id
+        WHERE a.student_id = ? ORDER BY a.created_at DESC`, [studentId]),
+    db.query(
+      `SELECT sf.id, sf.academic_year, sf.billing_term, COALESCE(fs2.name, fs.name) AS fee_name,
+              fs.hostel_fee, fs.mess_fee, fs.maintenance_fee, fs.security_deposit, fs.other_fee,
+              fs2.category_tier, fs2.sharing_capacity, fs2.admission_fee, fs2.caution_deposit, fs2.room_rent, fs2.eb_water_charges, fs2.mess_charges, fs2.other_charges,
+              fs2.term1_establishment, fs2.term1_eb_water, fs2.term1_mess_deposit, fs2.term1_total,
+              fs2.term2_establishment, fs2.term2_eb_water, fs2.term2_mess_deposit, fs2.term2_total,
               sf.total_amount, sf.discount, sf.amount_paid, (sf.total_amount - sf.discount - sf.amount_paid) AS balance, sf.due_date,
               ${FEE_STATUS_SQL} AS status
-         FROM student_fees sf JOIN fee_structures fs ON fs.id = sf.fee_structure_id
+         FROM student_fees sf
+         LEFT JOIN fee_structures fs ON fs.id = sf.fee_structure_id
+         LEFT JOIN fee_structures_v2 fs2 ON fs2.id = sf.fee_structure_v2_id
         WHERE sf.student_id = ? ORDER BY sf.due_date DESC`, [studentId]),
     db.one(
       `SELECT COUNT(*) AS marked, SUM(status = 'present') AS present, SUM(status = 'late') AS late, SUM(status = 'absent') AS absent,
@@ -75,7 +81,8 @@ async function studentOverview(studentId) {
     student,
     cbseDetails: cbseDetails || null,
     allocation,
-    application,
+    application: applications[0] || null,
+    applications,
     fees: { items: fees, ...feeTotals, overdue: fees.some((f) => f.status === 'overdue') },
     attendance: {
       ...attendance,

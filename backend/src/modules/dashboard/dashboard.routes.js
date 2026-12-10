@@ -19,6 +19,16 @@ router.get('/actions', authorize('dashboard.command'), async (req, res) => {
   ok(res, await svc.actionItems(await svc.resolveHostels(req.user, req.query.hostelId), 200));
 });
 
+/** GET /api/dashboard/management  Consolidated Management Dashboard (Section 5.9) */
+router.get('/management', authorize('dashboard.management', 'dashboard.command'), async (req, res) => {
+  ok(res, await svc.managementDashboard(req.user, req.query.hostelId));
+});
+
+/** GET /api/dashboard/accounts  Accounts Personnel Fee & Collection Dashboard */
+router.get('/accounts', authorize('dashboard.accounts', 'fees.view_all'), async (req, res) => {
+  ok(res, await svc.accountsDashboard(req.user, req.query.hostelId));
+});
+
 /** GET /api/dashboard/student  self-service overview */
 router.get('/student', async (req, res) => {
   if (!req.user.studentId) throw notFound('Student record');

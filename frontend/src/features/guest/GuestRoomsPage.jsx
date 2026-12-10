@@ -247,47 +247,48 @@ export default function GuestRoomsPage() {
       {/* Tab 1: Live Rooms */}
       {tab === 'rooms' && (
         <div className="space-y-4">
-          <FilterBar>
-            <SearchInput
-              value={roomSearch}
-              onChange={setRoomSearch}
-              placeholder="Search room number, block, amenities..."
-            />
-            <FilterSelect
-              value={roomStatus}
-              onChange={setRoomStatus}
-              options={[
-                { value: '', label: 'All Statuses' },
-                { value: 'available', label: 'Available Only' },
-                { value: 'occupied', label: 'Occupied' },
-                { value: 'maintenance', label: 'Maintenance / Blocked' },
-              ]}
-            />
-            <FilterSelect
-              value={roomAc}
-              onChange={setRoomAc}
-              options={[
-                { value: '', label: 'All Air Conditioning' },
-                { value: 'true', label: 'AC Only' },
-                { value: 'false', label: 'Non-AC Only' },
-              ]}
-            />
-            <FilterSelect
-              value={roomType}
-              onChange={setRoomType}
-              options={[
-                { value: '', label: 'All Room Types' },
-                ...ROOM_TYPES,
-              ]}
-            />
-          </FilterBar>
+          <div className="card overflow-hidden">
+            <FilterBar className="border-b-0">
+              <SearchInput
+                className="w-full sm:w-72"
+                value={roomSearch}
+                onSearch={setRoomSearch}
+                placeholder="Search room number, block, amenities..."
+              />
+              <FilterSelect
+                value={roomStatus}
+                onChange={setRoomStatus}
+                placeholder="All Statuses"
+                options={[
+                  { value: 'available', label: 'Available Only' },
+                  { value: 'occupied', label: 'Occupied' },
+                  { value: 'maintenance', label: 'Maintenance / Blocked' },
+                ]}
+              />
+              <FilterSelect
+                value={roomAc}
+                onChange={setRoomAc}
+                placeholder="All Air Conditioning"
+                options={[
+                  { value: 'true', label: 'AC Only' },
+                  { value: 'false', label: 'Non-AC Only' },
+                ]}
+              />
+              <FilterSelect
+                value={roomType}
+                onChange={setRoomType}
+                placeholder="All Room Types"
+                options={ROOM_TYPES}
+              />
+            </FilterBar>
+          </div>
 
           {loadingRooms ? (
-            <div className="flex h-48 items-center justify-center rounded-xl border border-slate-200 bg-white">
+            <div className="card flex h-48 items-center justify-center">
               <p className="text-sm text-slate-500">Loading guest rooms...</p>
             </div>
           ) : rooms.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-12 text-center">
+            <div className="card p-12 text-center">
               <Hotel className="mx-auto h-12 w-12 text-slate-300" />
               <h3 className="mt-2 text-sm font-semibold text-slate-900">No guest rooms found</h3>
               <p className="mt-1 text-xs text-slate-500">Try adjusting your search or filters.</p>
@@ -297,17 +298,16 @@ export default function GuestRoomsPage() {
               {rooms.map((r) => {
                 const isAvail = r.status === 'available';
                 const isOccupied = r.status === 'occupied';
-                const isMaint = ['maintenance', 'blocked'].includes(r.status);
 
                 return (
                   <div
                     key={r.id}
-                    className={`rounded-xl border bg-white p-4 shadow-sm transition-all hover:shadow-md flex flex-col justify-between ${
+                    className={`card flex flex-col justify-between p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                       isAvail
-                        ? 'border-emerald-200 hover:border-emerald-400'
+                        ? 'border-emerald-200/90 hover:border-emerald-400'
                         : isOccupied
-                        ? 'border-amber-200 bg-amber-50/20 hover:border-amber-400'
-                        : 'border-slate-300 bg-slate-50/50'
+                        ? 'border-amber-200/90 bg-amber-50/20 hover:border-amber-400'
+                        : 'border-slate-300/90 bg-slate-50/50'
                     }`}
                   >
                     <div>
@@ -440,11 +440,12 @@ export default function GuestRoomsPage() {
 
       {/* Tab 2: Allocation History & Report */}
       {tab === 'history' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
+        <div className="card overflow-hidden">
           <FilterBar>
             <SearchInput
+              className="w-full sm:w-80"
               value={allocSearch}
-              onChange={(s) => {
+              onSearch={(s) => {
                 setAllocSearch(s);
                 setAllocPage(1);
               }}
@@ -456,8 +457,8 @@ export default function GuestRoomsPage() {
                 setAllocStatus(st);
                 setAllocPage(1);
               }}
+              placeholder="All Booking Statuses"
               options={[
-                { value: '', label: 'All Booking Statuses' },
                 { value: 'active', label: 'Active (Inside Now)' },
                 { value: 'checked_out', label: 'Checked Out' },
                 { value: 'cancelled', label: 'Cancelled' },
@@ -470,8 +471,9 @@ export default function GuestRoomsPage() {
             rows={allocations}
             columns={[
               {
+                key: 'booking_code',
                 header: 'Booking Code',
-                cell: (row) => (
+                render: (row) => (
                   <div>
                     <span className="font-mono text-xs font-bold text-slate-800">{row.booking_code}</span>
                     <Badge tone="success" className="ml-1.5 text-[10px]">Zero Fee</Badge>
@@ -479,8 +481,9 @@ export default function GuestRoomsPage() {
                 ),
               },
               {
+                key: 'guest_name',
                 header: 'Guest Name & Contact',
-                cell: (row) => (
+                render: (row) => (
                   <div>
                     <p className="font-medium text-slate-900">{row.guest_name}</p>
                     <p className="text-xs text-slate-500">{row.phone} {row.email ? `· ${row.email}` : ''}</p>
@@ -488,28 +491,31 @@ export default function GuestRoomsPage() {
                 ),
               },
               {
+                key: 'room_number',
                 header: 'Room',
-                cell: (row) => (
+                render: (row) => (
                   <div>
                     <span className="font-semibold text-slate-900">{row.room_number}</span>
-                    <span className="text-xs text-slate-500 block">{row.block_name} ({row.is_ac ? 'AC' : 'Non-AC'})</span>
+                    <span className="block text-xs text-slate-500">{row.block_name} ({row.is_ac ? 'AC' : 'Non-AC'})</span>
                   </div>
                 ),
               },
               {
+                key: 'id_proof',
                 header: 'ID Proof & Purpose',
-                cell: (row) => (
+                render: (row) => (
                   <div className="text-xs">
-                    <p className="font-medium text-slate-700 uppercase">
+                    <p className="font-medium uppercase text-slate-700">
                       {row.id_proof_type?.replace('_', ' ')}: {row.id_proof_number}
                     </p>
-                    <p className="text-slate-500 truncate max-w-xs">{row.purpose}</p>
+                    <p className="max-w-xs truncate text-slate-500">{row.purpose}</p>
                   </div>
                 ),
               },
               {
+                key: 'host_student',
                 header: 'Host / Student',
-                cell: (row) => (
+                render: (row) => (
                   <div className="text-xs">
                     {row.related_student_name ? (
                       <>
@@ -517,14 +523,15 @@ export default function GuestRoomsPage() {
                         <p className="text-slate-500">{row.related_student_register_number} {row.relationship_to_student ? `(${row.relationship_to_student})` : ''}</p>
                       </>
                     ) : (
-                      <span className="text-slate-400 italic">Institutional Guest</span>
+                      <span className="italic text-slate-400">Institutional Guest</span>
                     )}
                   </div>
                 ),
               },
               {
+                key: 'dates',
                 header: 'Check-In / Out',
-                cell: (row) => (
+                render: (row) => (
                   <div className="text-xs text-slate-600">
                     <p><span className="text-slate-400">In:</span> {fmtDateTime(row.check_in_at)}</p>
                     <p>
@@ -537,16 +544,18 @@ export default function GuestRoomsPage() {
                 ),
               },
               {
+                key: 'status',
                 header: 'Status',
-                cell: (row) => (
+                render: (row) => (
                   <Badge tone={row.status === 'active' ? 'warning' : row.status === 'checked_out' ? 'success' : 'neutral'}>
                     {row.status.toUpperCase()}
                   </Badge>
                 ),
               },
               {
+                key: 'action',
                 header: 'Action',
-                cell: (row) =>
+                render: (row) =>
                   manage && row.status === 'active' ? (
                     <Button
                       size="xs"
@@ -563,7 +572,7 @@ export default function GuestRoomsPage() {
 
           <Pagination
             meta={allocMeta}
-            onChange={(newPage) => setAllocPage(newPage)}
+            onPage={(newPage) => setAllocPage(newPage)}
           />
         </div>
       )}

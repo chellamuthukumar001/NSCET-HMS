@@ -31,6 +31,7 @@ async function loadIdentity(userId) {
   const perms = (await rolePermissions())[user.role] || new Set();
   let hostelIds = [];
   let studentId = null;
+  let photoUrl = null;
   let childIds = [];
   if (user.role === 'parent') {
     const rows = await db.query(
@@ -42,10 +43,11 @@ async function loadIdentity(userId) {
     hostelIds = [...new Set(rows.map((r) => r.hostel_id).filter(Boolean))];
   } else if (user.role === 'student') {
     const s = await db.one(
-      `SELECT s.id, ra.hostel_id FROM students s
+      `SELECT s.id, s.photo_url, ra.hostel_id FROM students s
          LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
         WHERE s.user_id = ?`, [user.id]);
     studentId = s?.id ?? null;
+    photoUrl = s?.photo_url ?? null;
     hostelIds = s?.hostel_id ? [s.hostel_id] : [];
   } else if (user.role !== 'super_admin') {
     const rows = await db.query(
@@ -53,7 +55,7 @@ async function loadIdentity(userId) {
        UNION SELECT id FROM hostels WHERE warden_id = ?`, [user.id, user.id]);
     hostelIds = rows.map((r) => r.hostel_id);
   }
-  return { ...user, permissions: perms, hostelIds, studentId, childIds };
+  return { ...user, permissions: perms, hostelIds, studentId, photoUrl, childIds };
 }
 
 async function authenticate(req, _res, next) {

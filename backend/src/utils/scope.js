@@ -1,8 +1,10 @@
-// Hostel-level data scoping. Super admins see everything; wardens/staff/security only
+// Hostel-level data scoping. Institutional roles (super_admin, hostel_admin, accounts, management)
+// see all hostels unless explicitly restricted via user_hostels; wardens/staff/security see
 // their assigned hostels; students only their own records (handled per module).
 const { forbidden } = require('./AppError');
 
-const isAdmin = (user) => user.role === 'super_admin';
+const GLOBAL_ROLES = new Set(['super_admin', 'hostel_admin', 'accounts', 'management']);
+const isAdmin = (user) => user.role === 'super_admin' || (GLOBAL_ROLES.has(user.role) && (!user.hostelIds || !user.hostelIds.length));
 const isStudent = (user) => user.role === 'student';
 
 // Adds "<column> IN (...)" to a Where builder for non-admin staff.
@@ -24,4 +26,4 @@ function assertHostelAccess(user, hostelId) {
   if (!user.hostelIds.includes(Number(hostelId))) throw forbidden('This record belongs to a hostel outside your scope');
 }
 
-module.exports = { isAdmin, isStudent, scopeHostel, hostelFilter, assertHostelAccess };
+module.exports = { GLOBAL_ROLES, isAdmin, isStudent, scopeHostel, hostelFilter, assertHostelAccess };

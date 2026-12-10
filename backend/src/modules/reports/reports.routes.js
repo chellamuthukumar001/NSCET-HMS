@@ -18,11 +18,11 @@ const REPORTS = {
   students: {
     title: 'Student Report',
     description: 'All students with department, academic year and hostel placement',
-    columns: [col('register_number', 'Register No'), col('name', 'Name'), col('gender', 'Gender'), col('department', 'Department'), col('degree', 'Degree'),
+    columns: [col('register_number', 'Register No'), col('name', 'Name'), col('student_type', 'Wing'), col('gender', 'Gender'), col('department', 'Department'), col('degree', 'Degree'),
       col('year_of_study', 'Year'), col('semester', 'Sem'), col('batch', 'Batch'), col('hostel_status', 'Hostel Status'), col('hostel', 'Hostel'), col('bed_code', 'Bed'),
       col('phone', 'Phone'), col('parent_phone', 'Parent Phone'), col('blood_group', 'Blood')],
     query: (ids, f) => db.query(
-      `SELECT s.register_number, s.name, s.gender, d.short_name AS department, d.degree, s.year_of_study, s.semester, s.batch, s.hostel_status,
+      `SELECT s.register_number, s.name, s.student_type, s.gender, d.short_name AS department, d.degree, s.year_of_study, s.semester, s.batch, s.hostel_status,
               h.code AS hostel, b.bed_code, s.phone, p.parent_phone, p.blood_group
          FROM students s JOIN departments d ON d.id = s.department_id LEFT JOIN student_profiles p ON p.student_id = s.id
          LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active' LEFT JOIN hostels h ON h.id = ra.hostel_id LEFT JOIN beds b ON b.id = ra.bed_id
@@ -49,9 +49,9 @@ const REPORTS = {
         GROUP BY d.id ORDER BY d.degree, d.code`, [ids, ids, ids, ids, ids]),
   },
   occupancy: {
-    title: 'Hostel Occupancy Report',
-    description: 'Beds by status per hostel and floor',
-    columns: [col('hostel', 'Hostel'), col('floor', 'Floor'), col('rooms', 'Rooms'), col('beds', 'Beds'), col('occupied', 'Occupied'), col('available', 'Available'),
+    title: 'Hostel & Block Occupancy Report',
+    description: 'Rooms, beds, available and occupied capacity per hostel block and floor',
+    columns: [col('hostel', 'Hostel / Block'), col('floor', 'Floor'), col('rooms', 'Rooms'), col('beds', 'Total Beds'), col('occupied', 'Occupied'), col('available', 'Available'),
       col('reserved', 'Reserved'), col('unavailable', 'Maint./Blocked'), col('occupancy', 'Occupancy %')],
     query: (ids) => db.query(
       `SELECT h.name AS hostel, f.label AS floor, COUNT(DISTINCT r.id) AS rooms, COUNT(b.id) AS beds, SUM(b.status = 'occupied') AS occupied,
@@ -100,17 +100,37 @@ const REPORTS = {
         WHERE ra.hostel_id IN (?) AND lr.from_date <= ? AND lr.to_date >= ? ORDER BY lr.from_date DESC`, [ids, f.to, f.from]),
   },
   complaints: {
-    title: 'Complaint Report',
-    description: 'Complaints raised in the period with SLA performance',
+    title: 'Complaint & Resolution Report',
+    description: 'Complaints raised in the period with SLA performance and resolution remarks',
     columns: [col('complaint_code', 'Code'), col('created_at', 'Raised'), col('hostel', 'Hostel'), col('room_number', 'Room'), col('category', 'Category'), col('priority', 'Priority'),
-      col('title', 'Title'), col('status', 'Status'), col('assigned_to', 'Assigned To'), col('sla_due_at', 'SLA Due'), col('resolved_at', 'Resolved'), col('sla', 'SLA'), col('student_rating', 'Rating')],
+      col('title', 'Title'), col('status', 'Status'), col('assigned_to', 'Assigned To'), col('sla_due_at', 'SLA Due'), col('resolved_at', 'Resolved'), col('sla', 'SLA'), col('resolution_remarks', 'Resolution Remarks'), col('student_rating', 'Rating')],
     query: (ids, f) => db.query(
       `SELECT c.complaint_code, c.created_at, h.code AS hostel, r.room_number, c.category, c.priority, c.title, c.status, u.name AS assigned_to, c.sla_due_at, c.resolved_at,
               CASE WHEN c.resolved_at IS NOT NULL THEN IF(c.resolved_at <= c.sla_due_at, 'Met', 'Missed')
                    WHEN c.status IN ('pending','assigned','in_progress') THEN IF(c.sla_due_at < NOW(), 'Breached', 'On track') ELSE '-' END AS sla,
+              COALESCE(
+                (SELECT cu.note FROM complaint_updates cu WHERE cu.complaint_id = c.id AND cu.to_status IN ('resolved','closed','rejected') ORDER BY cu.id DESC LIMIT 1),
+                c.student_feedback
+              ) AS resolution_remarks,
               c.student_rating
          FROM complaints c JOIN hostels h ON h.id = c.hostel_id LEFT JOIN rooms r ON r.id = c.room_id LEFT JOIN users u ON u.id = c.assigned_to
-        WHERE c.hostel_id IN (?) AND c.created_at BETWEEN ? AND ? ORDER BY c.created_at DESC`, [ids, f.from, `${f.to} 23:59:59`]),
+        WHERE c.hostel_id IN (?) AND c.created_at BETWEEN ? AND ?
+          ${f.status === 'open' ? "AND c.status IN ('pending','assigned','in_progress')" : f.status ? 'AND c.status = ?' : ''}
+        ORDER BY c.created_at DESC`,
+      [ids, f.from, `${f.to} 23:59:59`, ...(f.status && f.status !== 'open' ? [f.status] : [])]),
+  },
+  'pending-complaints': {
+    title: 'Pending & Open Complaints Report',
+    description: 'All unresolved complaints awaiting action with SLA breach status',
+    columns: [col('complaint_code', 'Code'), col('created_at', 'Raised'), col('hostel', 'Hostel'), col('room_number', 'Room'), col('category', 'Category'), col('priority', 'Priority'),
+      col('title', 'Title'), col('status', 'Status'), col('assigned_to', 'Assigned To'), col('sla_due_at', 'SLA Due'), col('sla', 'SLA Status'), col('escalation_level', 'Escalation')],
+    query: (ids) => db.query(
+      `SELECT c.complaint_code, c.created_at, h.code AS hostel, r.room_number, c.category, c.priority, c.title, c.status,
+              COALESCE(u.name, 'Unassigned') AS assigned_to, c.sla_due_at,
+              IF(c.sla_due_at < NOW(), 'Breached', 'On track') AS sla, c.escalation_level
+         FROM complaints c JOIN hostels h ON h.id = c.hostel_id LEFT JOIN rooms r ON r.id = c.room_id LEFT JOIN users u ON u.id = c.assigned_to
+        WHERE c.hostel_id IN (?) AND c.status IN ('pending','assigned','in_progress')
+        ORDER BY FIELD(c.priority,'critical','high','medium','low'), c.sla_due_at ASC`, [ids]),
   },
   maintenance: {
     title: 'Maintenance Report',
@@ -123,28 +143,77 @@ const REPORTS = {
         WHERE m.hostel_id IN (?) AND m.created_at BETWEEN ? AND ? ORDER BY m.created_at DESC`, [ids, f.from, `${f.to} 23:59:59`]),
   },
   fees: {
-    title: 'Fee Collection Report',
-    description: 'Fee ledger with paid, outstanding and status per student',
+    title: 'Fee Ledger & Pending Dues Report',
+    description: 'Fee ledger with paid, concessions, outstanding and status per student',
     columns: [col('register_number', 'Register No'), col('name', 'Student'), col('department', 'Dept'), col('hostel', 'Hostel'), col('fee_name', 'Fee'), col('academic_year', 'Year'),
-      col('net', 'Net Amount'), col('paid', 'Paid'), col('balance', 'Balance'), col('due_date', 'Due'), col('status', 'Status')],
+      col('gross', 'Gross'), col('discount', 'Concession'), col('net', 'Net Amount'), col('paid', 'Paid'), col('balance', 'Balance'), col('due_date', 'Due'), col('status', 'Status')],
     query: (ids, f) => db.query(
-      `SELECT s.register_number, s.name, d.short_name AS department, h.code AS hostel, fs.name AS fee_name, sf.academic_year,
-              (sf.total_amount - sf.discount) AS net, sf.amount_paid AS paid, (sf.total_amount - sf.discount - sf.amount_paid) AS balance, sf.due_date, ${FEE_STATUS_SQL} AS status
-         FROM student_fees sf JOIN students s ON s.id = sf.student_id JOIN departments d ON d.id = s.department_id JOIN fee_structures fs ON fs.id = sf.fee_structure_id
+      `SELECT s.register_number, s.name, d.short_name AS department, h.code AS hostel, COALESCE(fs2.name, fs.name) AS fee_name, sf.academic_year,
+              sf.total_amount AS gross, sf.discount, (sf.total_amount - sf.discount) AS net, sf.amount_paid AS paid,
+              (sf.total_amount - sf.discount - sf.amount_paid) AS balance, sf.due_date, ${FEE_STATUS_SQL} AS status
+         FROM student_fees sf JOIN students s ON s.id = sf.student_id JOIN departments d ON d.id = s.department_id
+         LEFT JOIN fee_structures fs ON fs.id = sf.fee_structure_id LEFT JOIN fee_structures_v2 fs2 ON fs2.id = sf.fee_structure_v2_id
          LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active' LEFT JOIN hostels h ON h.id = ra.hostel_id
         WHERE (ra.hostel_id IN (?) OR ra.id IS NULL) ${f.status ? `AND ${FEE_STATUS_SQL} = ?` : ''}
         ORDER BY FIELD(${FEE_STATUS_SQL},'overdue','partial','pending','paid','waived'), sf.due_date`, [ids, ...(f.status ? [f.status] : [])]),
   },
   payments: {
-    title: 'Payment Collection Report',
-    description: 'Payments received in the period',
+    title: 'Payment Collection Register',
+    description: 'Individual fee payments received in the period',
     columns: [col('receipt_number', 'Receipt'), col('paid_at', 'Date'), col('register_number', 'Register No'), col('name', 'Student'), col('fee_name', 'Fee'),
       col('payment_mode', 'Mode'), col('transaction_id', 'Txn ID'), col('amount', 'Amount'), col('recorded_by', 'Recorded By')],
     query: (ids, f) => db.query(
-      `SELECT p.receipt_number, p.paid_at, s.register_number, s.name, fs.name AS fee_name, p.payment_mode, p.transaction_id, p.amount, u.name AS recorded_by
-         FROM payments p JOIN students s ON s.id = p.student_id JOIN student_fees sf ON sf.id = p.student_fee_id JOIN fee_structures fs ON fs.id = sf.fee_structure_id
+      `SELECT p.receipt_number, p.paid_at, s.register_number, s.name, COALESCE(fs2.name, fs.name) AS fee_name, p.payment_mode, p.transaction_id, p.amount, u.name AS recorded_by
+         FROM payments p JOIN students s ON s.id = p.student_id JOIN student_fees sf ON sf.id = p.student_fee_id
+         LEFT JOIN fee_structures fs ON fs.id = sf.fee_structure_id LEFT JOIN fee_structures_v2 fs2 ON fs2.id = sf.fee_structure_v2_id
          LEFT JOIN users u ON u.id = p.recorded_by LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
         WHERE (ra.hostel_id IN (?) OR ra.id IS NULL) AND p.paid_at BETWEEN ? AND ? ORDER BY p.paid_at DESC`, [ids, f.from, `${f.to} 23:59:59`]),
+  },
+  'monthly-collections': {
+    title: 'Monthly Fee Collection Report',
+    description: 'Month-by-month fee collections broken down by payment mode',
+    columns: [col('month', 'Month'), col('receipt_count', 'Receipts'), col('student_count', 'Students'),
+      col('upi_amount', 'UPI'), col('netbanking_amount', 'NetBanking'), col('card_amount', 'Card'),
+      col('cash_amount', 'Cash'), col('dd_cheque_amount', 'DD / Cheque'), col('total_collected', 'Total Collected')],
+    query: (ids, f) => db.query(
+      `SELECT DATE_FORMAT(p.paid_at, '%Y-%m') AS month,
+              COUNT(p.id) AS receipt_count,
+              COUNT(DISTINCT p.student_id) AS student_count,
+              COALESCE(SUM(IF(p.payment_mode = 'upi', p.amount, 0)), 0) AS upi_amount,
+              COALESCE(SUM(IF(p.payment_mode = 'netbanking', p.amount, 0)), 0) AS netbanking_amount,
+              COALESCE(SUM(IF(p.payment_mode = 'card', p.amount, 0)), 0) AS card_amount,
+              COALESCE(SUM(IF(p.payment_mode = 'cash', p.amount, 0)), 0) AS cash_amount,
+              COALESCE(SUM(IF(p.payment_mode IN ('dd','cheque'), p.amount, 0)), 0) AS dd_cheque_amount,
+              COALESCE(SUM(p.amount), 0) AS total_collected
+         FROM payments p
+         JOIN students s ON s.id = p.student_id
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+        WHERE (ra.hostel_id IN (?) OR ra.id IS NULL) AND p.paid_at BETWEEN ? AND ?
+        GROUP BY DATE_FORMAT(p.paid_at, '%Y-%m')
+        ORDER BY month DESC`, [ids, f.from, `${f.to} 23:59:59`]),
+  },
+  'semester-collections': {
+    title: 'Semester-wise Fee Collection Report',
+    description: 'Academic year and semester-wise billed, concessions, collections and pending dues',
+    columns: [col('academic_year', 'Academic Year'), col('semester_label', 'Semester / Wing'), col('fee_records', 'Fee Records'),
+      col('gross_billed', 'Gross Billed'), col('concessions', 'Concessions'), col('net_billed', 'Net Billed'),
+      col('collected', 'Collected'), col('outstanding', 'Outstanding'), col('collection_pct', 'Collection %')],
+    query: (ids) => db.query(
+      `SELECT sf.academic_year,
+              IF(s.student_type = 'NS-CBSE', 'NS-CBSE School', CONCAT('Semester ', s.semester)) AS semester_label,
+              COUNT(sf.id) AS fee_records,
+              COALESCE(SUM(sf.total_amount), 0) AS gross_billed,
+              COALESCE(SUM(sf.discount), 0) AS concessions,
+              COALESCE(SUM(sf.total_amount - sf.discount), 0) AS net_billed,
+              COALESCE(SUM(sf.amount_paid), 0) AS collected,
+              COALESCE(SUM(IF(sf.waived = 0, sf.total_amount - sf.discount - sf.amount_paid, 0)), 0) AS outstanding,
+              ROUND(100 * COALESCE(SUM(sf.amount_paid), 0) / NULLIF(COALESCE(SUM(sf.total_amount - sf.discount), 0), 0), 1) AS collection_pct
+         FROM student_fees sf
+         JOIN students s ON s.id = sf.student_id
+         LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+        WHERE (ra.hostel_id IN (?) OR ra.id IS NULL)
+        GROUP BY sf.academic_year, semester_label
+        ORDER BY sf.academic_year DESC, semester_label ASC`, [ids]),
   },
   visitors: {
     title: 'Visitor Report',
@@ -194,7 +263,6 @@ router.get('/daily-status', async (req, res) => {
   const ids = await resolveHostels(req.user, f.hostelId);
   const hostels = await db.query('SELECT name FROM hostels WHERE id IN (?) ORDER BY code', [ids]);
   const k = await kpis(ids);
-  // KPIs are live; when a past date is requested, attendance figures come from that day's register.
   if (date !== toDateStr()) {
     const a = await db.one(
       `SELECT SUM(status IN ('present','late')) AS present, SUM(status = 'absent') AS absent, SUM(status = 'on_leave') AS on_leave
@@ -223,7 +291,7 @@ router.get('/:type', async (req, res) => {
   if (!report) throw notFound('Report');
   const f = filters.parse(req.query);
   f.to = f.to || toDateStr();
-  f.from = f.from || addDays(f.to, -29);
+  f.from = f.from || addDays(f.to, req.params.type === 'monthly-collections' ? -364 : -29);
   const ids = await resolveHostels(req.user, f.hostelId);
   const rows = await report.query(ids, f);
   const meta = [`Period: ${f.from} to ${f.to}`, `Generated by ${req.user.name}`, `${rows.length} record(s)`];

@@ -163,7 +163,9 @@ async function run() {
     assert.strictEqual(settleRes.status, 200);
     assert(settleData.data.attendanceSessions >= 2, 'Attendance sessions counted');
     assert.strictEqual(Number(settleData.data.damageCharges), 250, 'Damage charges should be 250');
-    assert.strictEqual(Number(settleData.data.cautionDeposit), 5000, 'Caution deposit should be 5000');
+    const fs1 = await db.one('SELECT caution_deposit FROM fee_structures_v2 WHERE id = 1');
+    const expectedDeposit = Number(fs1?.caution_deposit || 5000);
+    assert.strictEqual(Number(settleData.data.cautionDeposit), expectedDeposit, `Caution deposit should be ${expectedDeposit}`);
     assert.strictEqual(settleData.data.settlementType, 'refundable', 'Net should be refundable because caution deposit exceeds dues');
     console.log(`✔ Step 4: Settlement breakdown verified: Mess ₹${settleData.data.pendingMessBill}, Damages ₹${settleData.data.damageCharges}, Less Caution ₹${settleData.data.cautionDeposit} -> Refundable ₹${settleData.data.netAmount}`);
 

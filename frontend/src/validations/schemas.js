@@ -40,7 +40,7 @@ export const leaveSchema = z.object({
 });
 
 export const complaintSchema = z.object({
-  category: z.enum(['electrical', 'plumbing', 'cleaning', 'internet', 'furniture', 'food', 'security', 'other']),
+  category: z.enum(['electrical', 'plumbing', 'sanitation', 'room', 'cleaning', 'internet', 'furniture', 'food', 'security', 'other']),
   priority: z.enum(['low', 'medium', 'high', 'critical']),
   title: z.string().trim().min(5, 'Title must be at least 5 characters').max(150),
   description: z.string().trim().min(10, 'Describe the problem (min 10 characters)').max(2000),
@@ -136,7 +136,7 @@ export const userSchema = z.object({
   name: z.string().trim().min(2, 'Name is required'),
   email: z.string().trim().email('Enter a valid email'),
   phone: optionalPhone,
-  role: z.enum(['super_admin', 'warden', 'staff', 'security']),
+  role: z.enum(['super_admin', 'hostel_admin', 'warden', 'accounts', 'staff', 'security', 'management']),
   designation: z.string().max(80).optional().or(z.literal('')),
   staffSkill: z.string().optional().or(z.literal('')),
   hostelIds: z.array(z.coerce.number()).default([]),

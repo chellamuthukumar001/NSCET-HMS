@@ -3,6 +3,7 @@ const db = require('../../config/db');
 const { conflict, notFound, unprocessable } = require('../../utils/AppError');
 const { toDateTimeStr } = require('../../utils/helpers');
 const { notify } = require('../../services/notify');
+const { isAdmin } = require('../../utils/scope');
 
 // Fee status is derived, never stored, so it can't go stale when a due date passes.
 const FEE_STATUS_SQL = `(CASE
@@ -24,7 +25,7 @@ async function recordPayment(req, { studentFeeId, amount, paymentMode, transacti
          LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
         WHERE sf.id = ? FOR UPDATE`, [studentFeeId], conn);
     if (!fee) throw notFound('Student fee');
-    if (req.user.role !== 'super_admin' && fee.hostel_id && !req.user.hostelIds.includes(fee.hostel_id)) {
+    if (!isAdmin(req.user) && fee.hostel_id && !req.user.hostelIds.includes(fee.hostel_id)) {
       throw unprocessable('This student belongs to a hostel outside your scope', 'OUT_OF_SCOPE');
     }
     if (fee.waived) throw conflict('This fee has been waived', 'FEE_WAIVED');

@@ -30,7 +30,10 @@ const PERMISSIONS = {
   'maintenance.manage': ['maintenance', 'Create and update maintenance requests'],
   'fees.view_all': ['fees', 'View fee ledgers for all students in scope'],
   'fees.manage': ['fees', 'Manage fee structures and assignments'],
+  'fees.concession_approve': ['fees', 'Approve or reject fee concession and scholarship adjustments'],
   'payments.record': ['fees', 'Record fee payments'],
+  'dashboard.accounts': ['dashboard', 'Access the accounts fee and collection dashboard'],
+  'dashboard.management': ['dashboard', 'Access the consolidated management analytics dashboard'],
   'visitors.request': ['visitors', 'Pre-register expected visitors'],
   'visitors.view': ['visitors', 'View visitor register'],
   'visitors.manage': ['visitors', 'Check visitors in and out'],
@@ -49,13 +52,27 @@ const ALL = Object.keys(PERMISSIONS);
 
 const ROLES = {
   super_admin: {
-    label: 'Super Admin',
-    description: 'Full control over the platform',
+    label: 'Super Administrator',
+    description: 'System configuration, user administration and overall access control',
     permissions: ALL.filter((p) => !['applications.apply', 'leaves.apply', 'complaints.create', 'exits.request', 'visitors.request', 'activities.join', 'parent.portal'].includes(p)),
+  },
+  hostel_admin: {
+    label: 'Hostel Administrator',
+    description: 'Student admission, room allocation and hostel operations across hostels',
+    permissions: [
+      'dashboard.command', 'hostels.view', 'hostels.manage', 'departments.manage', 'students.view', 'students.manage', 'parents.manage',
+      'applications.review', 'allocations.manage', 'exits.manage',
+      'attendance.mark', 'attendance.view', 'attendance.resolve',
+      'leaves.review', 'leaves.view', 'leaves.mark_return',
+      'complaints.view_all', 'complaints.assign', 'complaints.work',
+      'maintenance.view', 'maintenance.manage', 'fees.view_all', 'fees.concession_approve',
+      'visitors.view', 'visitors.manage', 'security.dashboard',
+      'activities.view', 'activities.manage', 'announcements.view', 'announcements.manage', 'reports.view',
+    ],
   },
   warden: {
     label: 'Hostel Warden',
-    description: 'Runs day-to-day operations for assigned hostels',
+    description: 'Attendance, leave approval and student monitoring for assigned hostels',
     permissions: [
       'dashboard.command', 'hostels.view', 'hostels.manage', 'students.view', 'students.manage', 'parents.manage',
       'applications.review', 'allocations.manage', 'exits.manage',
@@ -67,9 +84,17 @@ const ROLES = {
       'activities.view', 'activities.manage', 'announcements.view', 'announcements.manage', 'reports.view',
     ],
   },
+  accounts: {
+    label: 'Accounts Personnel',
+    description: 'Fee configuration, payment entries, concessions and outstanding dues',
+    permissions: [
+      'dashboard.accounts', 'fees.view_all', 'fees.manage', 'payments.record', 'exits.manage',
+      'students.view', 'hostels.view', 'reports.view', 'announcements.view',
+    ],
+  },
   staff: {
     label: 'Hostel Staff',
-    description: 'Attendance, maintenance and assigned complaints',
+    description: 'Assigned maintenance and operational activities',
     permissions: [
       'hostels.view', 'students.view', 'attendance.mark', 'attendance.view',
       'complaints.work', 'maintenance.view', 'maintenance.manage',
@@ -86,7 +111,7 @@ const ROLES = {
   },
   student: {
     label: 'Student',
-    description: 'Hostel resident / applicant',
+    description: 'Profile access, leave applications and complaints',
     permissions: [
       'applications.apply', 'leaves.apply', 'complaints.create', 'exits.request', 'visitors.request',
       'activities.view', 'activities.join', 'announcements.view',
@@ -94,8 +119,17 @@ const ROLES = {
   },
   parent: {
     label: 'Parent / Guardian',
-    description: "Read-only view of their children's hostel stay, attendance, fees, leave and activities",
+    description: 'Authorized read-only access to linked student records and notifications',
     permissions: ['parent.portal', 'announcements.view'],
+  },
+  management: {
+    label: 'Management',
+    description: 'Consolidated hostel statistics, analytics and institutional reports',
+    permissions: [
+      'dashboard.command', 'dashboard.management', 'hostels.view', 'students.view', 'attendance.view', 'leaves.view',
+      'complaints.view_all', 'maintenance.view', 'fees.view_all', 'visitors.view',
+      'activities.view', 'announcements.view', 'reports.view', 'audit.view',
+    ],
   },
 };
 

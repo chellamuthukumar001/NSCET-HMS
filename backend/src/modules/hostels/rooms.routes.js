@@ -80,7 +80,7 @@ router.get('/available', authorize('allocations.manage', 'hostels.view'), async 
 /** GET /api/rooms/:id  room, beds with current occupants, allocation history and open maintenance */
 router.get('/:id', authorize('hostels.view', 'allocations.manage'), async (req, res) => {
   const room = await db.one(
-    `SELECT r.*, h.name AS hostel_name, h.code AS hostel_code, f.floor_number, f.label AS floor_label
+    `SELECT r.*, h.name AS hostel_name, h.code AS hostel_code, h.gender AS hostel_gender, f.floor_number, f.label AS floor_label
        FROM rooms r JOIN hostels h ON h.id = r.hostel_id JOIN floors f ON f.id = r.floor_id WHERE r.id = ? AND r.deleted_at IS NULL`, [req.params.id]);
   if (!room) throw notFound('Room');
   assertHostelAccess(req.user, room.hostel_id);

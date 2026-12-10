@@ -41,7 +41,7 @@ export default function SecurityDashboard() {
           <Button size="sm" variant="secondary" icon={RefreshCw} onClick={reload}>Refresh</Button>
           {can('visitors.manage') && <Button size="sm" icon={UserPlus} onClick={() => setRegistering(true)}>Register visitor</Button>}
         </>} />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <StatCard label="Students inside" value={s.studentsInside} hint={`of ${s.residents} residents · ${s.outPass} on out-pass`} icon={Users} tone="green" />
         <StatCard label="Visitors inside" value={s.visitorsInside} hint={`${s.visitorsToday} today · ${s.visitorsExpected} expected`} icon={UserCheck} tone="blue" />
         <StatCard label="Students on leave" value={s.studentsOnLeave} icon={CalendarDays} />

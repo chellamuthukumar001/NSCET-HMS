@@ -17,7 +17,7 @@ const MEALS = ['Breakfast', 'Lunch', 'Snacks', 'Dinner'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function isStaffOrAdmin(user) {
-  return ['super_admin', 'warden', 'staff'].includes(user.role);
+  return ['super_admin', 'hostel_admin', 'warden', 'staff'].includes(user.role);
 }
 
 /**
@@ -170,6 +170,45 @@ router.delete('/override/:id', async (req, res) => {
   });
 
   ok(res, { id, deleted: true });
+});
+
+/**
+ * GET /api/mess/price-list
+ * Boys Hostel Food Price List & Daily Tariff (11.07.2026)
+ */
+router.get('/price-list', async (_req, res) => {
+  const rows = await db.query(
+    `SELECT * FROM hostel_food_price_list WHERE active = 1 ORDER BY FIELD(section, 'Boys Hostel Food Price List', 'CBSE Food Price List', 'CBSE Standard', 'Monthly & Daily Tariff'), sort_order, id`
+  );
+  ok(res, rows);
+});
+
+/**
+ * PUT /api/mess/price-list/:id
+ * Update food item or tariff rate (hostel admin / warden / accounts / super admin)
+ */
+router.put('/price-list/:id', async (req, res) => {
+  if (!['super_admin', 'hostel_admin', 'accounts', 'warden'].includes(req.user.role)) {
+    throw forbidden('Only authorized staff or accounts personnel can update food price rates');
+  }
+  const id = Number(req.params.id);
+  const before = await db.one('SELECT * FROM hostel_food_price_list WHERE id = ?', [id]);
+  if (!before) throw notFound('Price list item');
+  const b = z.object({
+    existingPrice: z.coerce.number().min(0).max(100000).optional(),
+    revisedPrice: z.coerce.number().min(0).max(100000),
+    effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  }).parse(req.body);
+  await db.query(
+    'UPDATE hostel_food_price_list SET existing_price = COALESCE(?, existing_price), revised_price = ?, effective_date = COALESCE(?, effective_date) WHERE id = ?',
+    [b.existingPrice ?? null, b.revisedPrice, b.effectiveDate ?? null, id]
+  );
+  await audit(req, {
+    action: 'FOOD_PRICE_UPDATED', module: 'mess', recordId: id,
+    summary: `Updated ${before.item_name} rate to ₹${b.revisedPrice}`,
+    oldValue: before, newValue: b,
+  });
+  ok(res, { id, revisedPrice: b.revisedPrice });
 });
 
 module.exports = router;

@@ -1,6 +1,6 @@
 const router = require('express').Router();
 const db = require('../../config/db');
-const { authenticate } = require('../../middleware/auth');
+const { authenticate, authorize } = require('../../middleware/auth');
 const { ok } = require('../../utils/respond');
 
 router.use(authenticate);
@@ -20,6 +20,22 @@ router.get('/', async (req, res) => {
 /** GET /api/notifications/count */
 router.get('/count', async (req, res) => {
   ok(res, { unread: (await db.one('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND is_read = 0', [req.user.id])).n });
+});
+
+/** GET /api/notifications/parent-communications  audit of parent/guardian alerts via approved channels */
+router.get('/parent-communications', authorize('parents.manage', 'reports.view', 'dashboard.command'), async (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 50, 200);
+  const rows = await db.query(
+    `SELECT pc.*, u.name AS parent_name, u.email AS parent_email, u.phone AS parent_phone,
+            s.name AS student_name, s.register_number
+       FROM parent_communications pc
+       JOIN users u ON u.id = pc.parent_user_id
+       LEFT JOIN students s ON s.id = pc.student_id
+      ORDER BY pc.created_at DESC, pc.id DESC
+      LIMIT ?`,
+    [limit]
+  );
+  ok(res, rows);
 });
 
 /** PATCH /api/notifications/:id/read */

@@ -13,14 +13,16 @@ const TRANSITIONS = {
 };
 
 // Picks the least-loaded active staff member in the hostel whose skill matches the category.
+const SKILL_MAP = { sanitation: 'cleaning', room: 'furniture' };
 async function pickAssignee(conn, hostelId, category) {
+  const mapped = SKILL_MAP[category] || category;
   const row = await db.one(
     `SELECT u.id, u.name FROM users u JOIN roles r ON r.id = u.role_id AND r.name = 'staff'
        JOIN user_hostels uh ON uh.user_id = u.id AND uh.hostel_id = ?
       WHERE u.status = 'active' AND u.deleted_at IS NULL AND u.staff_skill IN (?, 'general')
       ORDER BY (u.staff_skill = ?) DESC,
                (SELECT COUNT(*) FROM complaints c WHERE c.assigned_to = u.id AND c.status IN ('assigned','in_progress')) ASC, u.id
-      LIMIT 1`, [hostelId, category, category], conn);
+      LIMIT 1`, [hostelId, mapped, mapped], conn);
   return row;
 }
 
@@ -30,11 +32,13 @@ async function pickAssignee(conn, hostelId, category) {
  */
 const CATEGORY_RULES = [
   ['electrical', /\b(fan|light|bulb|tube ?light|switch|socket|plug|power|current|wiring|spark|shock|mcb|fuse|electric)/i],
-  ['plumbing', /\b(tap|water|leak|pipe|flush|toilet|drain|geyser|heater|shower|bathroom|block(ed)?|overflow)/i],
+  ['sanitation', /\b(sanit|hygien|sewage|drainage|washroom|restroom|disinfect|odor|odour|stink)/i],
+  ['plumbing', /\b(tap|water|leak|pipe|flush|toilet|drain\b|geyser|heater|shower|bathroom|block(ed)?|overflow)/i],
+  ['room', /\b(room|window|door|lock|latch|wall|ceiling|paint|floor|tile|almirah|cupboard)/i],
   ['internet', /\b(wifi|wi-fi|internet|network|lan|router|connection|bandwidth|signal)/i],
-  ['furniture', /\b(bed|cot|chair|table|cupboard|almirah|door|window|lock|mattress|shelf|drawer|hinge)/i],
+  ['furniture', /\b(bed|cot|chair|table|mattress|shelf|drawer|hinge)/i],
   ['cleaning', /\b(clean|dust|garbage|trash|smell|dirty|sweep|mop|cockroach|pest|rat|mosquito|insect)/i],
-  ['food', /\b(food|mess|meal|breakfast|lunch|dinner|rice|canteen|hygiene|stale)/i],
+  ['food', /\b(food|mess|meal|breakfast|lunch|dinner|rice|canteen|stale)/i],
   ['security', /\b(theft|stolen|missing|stranger|intruder|harass|unsafe|cctv|guard|fight)/i],
 ];
 const CRITICAL = /\b(shock|spark|fire|smoke|short circuit|gas|flood|injur|bleed|unsafe|harass|intruder|collapse)/i;

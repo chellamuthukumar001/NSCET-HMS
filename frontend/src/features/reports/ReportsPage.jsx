@@ -46,6 +46,8 @@ function DailyStatus({ hostelId }) {
   );
 }
 
+const NO_DATE_TYPES = new Set(['students', 'departments', 'occupancy', 'fees', 'semester-collections', 'pending-complaints']);
+
 export default function ReportsPage() {
   const [params, setParams] = useSearchParams();
   const types = useFetch('/reports');
@@ -53,19 +55,20 @@ export default function ReportsPage() {
   const depts = useDepartments();
   const type = params.get('type') || 'daily-status';
   const [f, setF] = useState({ hostelId: '', from: addDaysStr(todayStr(), -29), to: todayStr(), departmentId: '', year: '', status: '' });
-  const filters = { hostelId: f.hostelId || undefined, from: f.from, to: f.to, departmentId: f.departmentId || undefined, year: f.year || undefined, status: f.status || undefined };
+  const effectiveFrom = type === 'monthly-collections' && f.from === addDaysStr(todayStr(), -29) ? addDaysStr(todayStr(), -364) : f.from;
+  const filters = { hostelId: f.hostelId || undefined, from: effectiveFrom, to: f.to, departmentId: f.departmentId || undefined, year: f.year || undefined, status: f.status || undefined };
   const report = useFetch(type !== 'daily-status' ? `/reports/${type}` : null, filters);
   const exp = (format) => download(`/reports/${type}`, { ...filters, format }, `${type}.${format}`).catch((e) => toast.error(e.message));
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Reports & Analytics" subtitle="Operational reports with CSV, Excel and PDF export" breadcrumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Reports' }]} />
+      <PageHeader title="Reports & Analytics" subtitle="Operational, attendance, collection and complaint reports with CSV, Excel and PDF export" breadcrumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Reports' }]} />
       <div className="grid gap-5 lg:grid-cols-[16rem_1fr]">
-        <nav className="card h-fit p-2" aria-label="Reports">
+        <nav className="card h-fit space-y-1 p-2" aria-label="Reports">
           {(types.data || []).map((t) => (
-            <button key={t.key} type="button" onClick={() => setParams({ type: t.key })}
-              className={clsx('block w-full rounded-lg px-3 py-2 text-left text-sm', type === t.key ? 'bg-brand-50 font-medium text-brand-700' : 'text-slate-600 hover:bg-slate-50')}>
-              {t.title}<span className="block text-xs font-normal text-slate-400">{t.description}</span>
+            <button key={t.key} type="button" onClick={() => { setF((prev) => ({ ...prev, status: '' })); setParams({ type: t.key }); }}
+              className={clsx('block w-full cursor-pointer rounded-xl px-3 py-2.5 text-left text-sm transition-colors', type === t.key ? 'bg-brand-50 font-semibold text-brand-700 ring-1 ring-brand-200/70' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900')}>
+              {t.title}<span className="mt-0.5 block text-xs font-normal text-slate-400">{t.description}</span>
             </button>
           ))}
         </nav>
@@ -73,8 +76,8 @@ export default function ReportsPage() {
           <div className="card flex flex-wrap items-center gap-2 p-3">
             <FilterSelect value={f.hostelId} onChange={(v) => setF({ ...f, hostelId: v })} placeholder="All hostels in scope" options={hostelOptions(hostels)} />
             {type !== 'daily-status' && <>
-              {!['students', 'departments', 'occupancy', 'fees'].includes(type) && <>
-                <input type="date" aria-label="From" className="input w-auto py-1.5" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
+              {!NO_DATE_TYPES.has(type) && <>
+                <input type="date" aria-label="From" className="input w-auto py-1.5" value={effectiveFrom} onChange={(e) => setF({ ...f, from: e.target.value })} />
                 <input type="date" aria-label="To" className="input w-auto py-1.5" value={f.to} max={todayStr()} onChange={(e) => setF({ ...f, to: e.target.value })} />
               </>}
               {type === 'students' && <>
@@ -82,6 +85,7 @@ export default function ReportsPage() {
                 <FilterSelect value={f.year} onChange={(v) => setF({ ...f, year: v })} placeholder="All years" options={[1, 2, 3, 4].map((y) => ({ value: y, label: `Year ${y}` }))} />
               </>}
               {type === 'fees' && <FilterSelect value={f.status} onChange={(v) => setF({ ...f, status: v })} placeholder="Any status" options={['overdue', 'partial', 'pending', 'paid'].map((s) => ({ value: s, label: label(s) }))} />}
+              {type === 'complaints' && <FilterSelect value={f.status} onChange={(v) => setF({ ...f, status: v })} placeholder="Any status" options={['open', 'pending', 'assigned', 'in_progress', 'resolved', 'closed', 'rejected'].map((s) => ({ value: s, label: label(s) }))} />}
               <div className="ml-auto flex gap-1">
                 <Button size="sm" variant="secondary" icon={FileText} onClick={() => exp('csv')}>CSV</Button>
                 <Button size="sm" variant="secondary" icon={FileSpreadsheet} onClick={() => exp('xlsx')}>Excel</Button>

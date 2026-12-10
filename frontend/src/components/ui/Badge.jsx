@@ -2,19 +2,25 @@ import clsx from 'clsx';
 import { label } from '../../utils/format';
 
 const TONES = {
-  gray: 'bg-slate-100 text-slate-700 ring-slate-200',
-  blue: 'bg-blue-50 text-blue-700 ring-blue-200',
-  indigo: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
-  green: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  yellow: 'bg-amber-50 text-amber-800 ring-amber-200',
-  orange: 'bg-orange-50 text-orange-700 ring-orange-200',
-  red: 'bg-red-50 text-red-700 ring-red-200',
-  purple: 'bg-purple-50 text-purple-700 ring-purple-200',
+  gray: 'bg-slate-100/90 text-slate-700 ring-slate-200/80',
+  neutral: 'bg-slate-100/90 text-slate-700 ring-slate-200/80',
+  blue: 'bg-blue-50 text-blue-700 ring-blue-200/80',
+  info: 'bg-blue-50 text-blue-700 ring-blue-200/80',
+  indigo: 'bg-indigo-50 text-indigo-700 ring-indigo-200/80',
+  green: 'bg-emerald-50 text-emerald-700 ring-emerald-200/80',
+  success: 'bg-emerald-50 text-emerald-700 ring-emerald-200/80',
+  teal: 'bg-teal-50 text-teal-700 ring-teal-200/80',
+  yellow: 'bg-amber-50 text-amber-800 ring-amber-200/80',
+  warning: 'bg-amber-50 text-amber-800 ring-amber-200/80',
+  orange: 'bg-orange-50 text-orange-700 ring-orange-200/80',
+  red: 'bg-red-50 text-red-700 ring-red-200/80',
+  danger: 'bg-red-50 text-red-700 ring-red-200/80',
+  purple: 'bg-purple-50 text-purple-700 ring-purple-200/80',
 };
 
 export function Badge({ tone = 'gray', children, className, dot }) {
   return (
-    <span className={clsx('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset', TONES[tone], className)}>
+    <span className={clsx('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset', TONES[tone] || TONES.gray, className)}>
       {dot && <span className={clsx('h-1.5 w-1.5 rounded-full', dot)} aria-hidden />}
       {children}
     </span>
@@ -33,8 +39,8 @@ const STATUS_TONES = {
   assigned: 'blue', in_progress: 'indigo', resolved: 'green', closed: 'gray',
   // priority
   low: 'gray', medium: 'blue', high: 'orange', critical: 'red',
-  // fees
-  paid: 'green', partial: 'yellow', overdue: 'red', waived: 'purple',
+  // fees / mess billing
+  paid: 'green', partial: 'yellow', overdue: 'red', waived: 'purple', preview: 'blue', published: 'green',
   // visitors
   expected: 'blue', checked_in: 'green', checked_out: 'gray',
   // applications
@@ -57,7 +63,7 @@ export function StatusBadge({ status, children, className }) {
 
 export function SlaBadge({ breached, minutesToSla, status }) {
   if (!['pending', 'assigned', 'in_progress'].includes(status)) return null;
-  if (breached) return <Badge tone="red">⚠ SLA breached</Badge>;
+  if (breached) return <Badge tone="red">SLA breached</Badge>;
   if (minutesToSla !== undefined && minutesToSla < 120) return <Badge tone="orange">Due in {Math.max(0, minutesToSla)}m</Badge>;
   return <Badge tone="green">On track</Badge>;
 }

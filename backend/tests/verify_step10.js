@@ -4,10 +4,10 @@ const app = require('../src/app');
 const db = require('../src/config/db');
 
 async function loginAsAdmin() {
-  const admin = await db.one('SELECT u.id, u.email, r.name as role FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = "super_admin" LIMIT 1');
+  const admin = await db.one('SELECT u.id, u.email, u.token_version, r.name as role FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = "super_admin" LIMIT 1');
   const jwt = require('jsonwebtoken');
   const env = require('../src/config/env');
-  const token = jwt.sign({ sub: admin.id, tv: 1 }, env.jwt.secret, { expiresIn: '1h' });
+  const token = jwt.sign({ sub: admin.id, tv: admin.token_version }, env.jwt.secret, { expiresIn: '1h' });
   return { token, admin };
 }
 

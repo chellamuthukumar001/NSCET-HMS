@@ -1,12 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
-import { KeyRound, Save } from 'lucide-react';
+import { KeyRound, Save, Camera, Trash2 } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import { Card, DefinitionList } from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import { Input, Select, Textarea } from '../../components/ui/Field';
+import { Avatar } from '../../components/ui/Misc';
 import { useAuth } from '../../context/AuthContext';
 import { useFetch } from '../../hooks/useFetch';
 import api, { tokenStore } from '../../services/api';
@@ -14,8 +15,12 @@ import { changePasswordSchema } from '../../validations/schemas';
 import { label, fmtDate } from '../../utils/format';
 
 function StudentContact() {
+  const { refresh } = useAuth();
   const { data, reload } = useFetch('/students/me');
   const { register, handleSubmit, reset, formState: { isSubmitting } } = useForm();
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoInputRef = useRef(null);
+
   useEffect(() => {
     if (!data) return;
     const s = data.student;
@@ -23,6 +28,48 @@ function StudentContact() {
   }, [data, reset]);
   if (!data) return null;
   const s = data.student;
+
+  const uploadPhoto = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+      toast.error('Only JPG and PNG images are allowed');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Image must be under 2 MB');
+      return;
+    }
+    setPhotoBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append('photo', file);
+      await api.post(`/students/${s.id}/photo`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      toast.success('Profile photo updated');
+      reload();
+      refresh?.();
+    } catch (err) {
+      toast.error(err.message || 'Failed to upload photo');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const removePhoto = async () => {
+    setPhotoBusy(true);
+    try {
+      await api.delete(`/students/${s.id}/photo`);
+      toast.success('Profile photo removed');
+      reload();
+      refresh?.();
+    } catch (err) {
+      toast.error(err.message || 'Failed to remove photo');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
   const submit = async (v) => {
     try {
       const body = Object.fromEntries(Object.entries(v).map(([k, val]) => [k, val === '' ? null : val]));
@@ -33,6 +80,51 @@ function StudentContact() {
   };
   return (
     <>
+      <Card title="Profile photo" subtitle="Shown on your student profile, hostel ID, attendance roster and bed map">
+        <div className="flex flex-wrap items-center gap-4">
+          <Avatar name={s.name} src={s.photo_url} className="h-20 w-20 text-xl border-2 border-slate-200" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">{s.name}</p>
+              <p className="text-xs text-slate-500">
+                {s.register_number} · Accepted formats: JPG or PNG (max 2 MB)
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                icon={Camera}
+                loading={photoBusy}
+                onClick={() => photoInputRef.current?.click()}
+              >
+                {s.photo_url ? 'Change photo' : 'Add photo'}
+              </Button>
+              {s.photo_url && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  icon={Trash2}
+                  disabled={photoBusy}
+                  onClick={removePhoto}
+                >
+                  Remove
+                </Button>
+              )}
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png"
+                className="hidden"
+                disabled={photoBusy}
+                onChange={uploadPhoto}
+              />
+            </div>
+          </div>
+        </div>
+      </Card>
       <Card title="Academic record" subtitle="Maintained by the college office — contact them for corrections">
         <DefinitionList cols={3} items={[['Register number', s.register_number], ['Department', s.department_name], ['Year / Semester', `${s.year_of_study} / ${s.semester}`], ['Batch', s.batch], ['Admission date', fmtDate(s.admission_date)], ['Hostel status', label(s.hostel_status)]]} />
       </Card>

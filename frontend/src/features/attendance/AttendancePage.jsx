@@ -415,68 +415,42 @@ function SessionReports({ hostels }) {
       )}
 
       {reportType === 'month' && monthReport.data && (
-        <div className="card overflow-x-auto p-4">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2">Date</th>
-                <th>Session</th>
-                <th>Present</th>
-                <th>Absent</th>
-                <th>Leave</th>
-                <th>Medical</th>
-                <th>On Duty</th>
-                <th>Attendance %</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {monthReport.data.days.map((d, i) => (
-                <tr key={i} className="hover:bg-slate-50">
-                  <td className="py-2 font-medium">{d.date}</td>
-                  <td><Badge tone={d.session === 'Morning' ? 'orange' : 'indigo'}>{d.session}</Badge></td>
-                  <td className="font-semibold text-emerald-700">{d.present}</td>
-                  <td className="font-semibold text-red-700">{d.absent}</td>
-                  <td>{d.leave}</td>
-                  <td>{d.medicalLeave}</td>
-                  <td>{d.onDuty}</td>
-                  <td><b className={d.percentage < 75 ? 'text-red-700' : 'text-emerald-700'}>{d.percentage}%</b></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="card overflow-hidden">
+          <DataTable
+            dense
+            rowKey="date"
+            rows={monthReport.data.days}
+            columns={[
+              { key: 'date', header: 'Date', render: (d) => <span className="font-medium text-slate-800">{d.date}</span> },
+              { key: 'session', header: 'Session', render: (d) => <Badge tone={d.session === 'Morning' ? 'orange' : 'indigo'}>{d.session}</Badge> },
+              { key: 'present', header: 'Present', render: (d) => <span className="font-semibold tabular-nums text-emerald-700">{d.present}</span> },
+              { key: 'absent', header: 'Absent', render: (d) => <span className="font-semibold tabular-nums text-red-700">{d.absent}</span> },
+              { key: 'leave', header: 'Leave' },
+              { key: 'medicalLeave', header: 'Medical' },
+              { key: 'onDuty', header: 'On Duty' },
+              { key: 'percentage', header: 'Attendance %', render: (d) => <b className={d.percentage < 75 ? 'text-red-700' : 'text-emerald-700'}>{d.percentage}%</b> },
+            ]}
+          />
         </div>
       )}
 
       {reportType === 'block' && blockReport.data && (
-        <div className="card overflow-x-auto p-4">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2">Block Name</th>
-                <th>Total Students</th>
-                <th>Present</th>
-                <th>Absent</th>
-                <th>Leave</th>
-                <th>Medical</th>
-                <th>On Duty</th>
-                <th>Attendance %</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {blockReport.data.blocks.map((b, i) => (
-                <tr key={i} className="hover:bg-slate-50">
-                  <td className="py-2.5 font-bold text-slate-900">{b.blockName}</td>
-                  <td>{b.total}</td>
-                  <td className="font-semibold text-emerald-700">{b.present}</td>
-                  <td className="font-semibold text-red-700">{b.absent}</td>
-                  <td>{b.leave}</td>
-                  <td>{b.medicalLeave}</td>
-                  <td>{b.onDuty}</td>
-                  <td><b className={b.percentage < 75 ? 'text-red-700' : 'text-emerald-700'}>{b.percentage}%</b></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="card overflow-hidden">
+          <DataTable
+            dense
+            rowKey="blockName"
+            rows={blockReport.data.blocks}
+            columns={[
+              { key: 'blockName', header: 'Block Name', render: (b) => <span className="font-semibold text-slate-900">{b.blockName}</span> },
+              { key: 'total', header: 'Total Students' },
+              { key: 'present', header: 'Present', render: (b) => <span className="font-semibold tabular-nums text-emerald-700">{b.present}</span> },
+              { key: 'absent', header: 'Absent', render: (b) => <span className="font-semibold tabular-nums text-red-700">{b.absent}</span> },
+              { key: 'leave', header: 'Leave' },
+              { key: 'medicalLeave', header: 'Medical' },
+              { key: 'onDuty', header: 'On Duty' },
+              { key: 'percentage', header: 'Attendance %', render: (b) => <b className={b.percentage < 75 ? 'text-red-700' : 'text-emerald-700'}>{b.percentage}%</b> },
+            ]}
+          />
         </div>
       )}
     </div>
@@ -503,9 +477,9 @@ export default function AttendancePage() {
       {tab === 'sessions' && <SessionAttendance hostels={hostels} />}
       {tab === 'session_reports' && <SessionReports hostels={hostels} />}
 
-      {tab === 'mark' ? (
+      {tab === 'mark' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="card flex flex-wrap items-end gap-3 p-4">
             <label className="text-sm"><span className="label">Hostel</span>
               <select className="input w-auto" value={hostelId} onChange={(e) => setHostelId(e.target.value)}>{hostels.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label>
             <label className="text-sm"><span className="label">Date</span>
@@ -514,7 +488,8 @@ export default function AttendancePage() {
           </div>
           {hostelId && <Roster key={`${hostelId}-${date}`} hostelId={hostelId} date={date} />}
         </div>
-      ) : <Records />}
+      )}
+      {tab === 'records' && <Records />}
     </div>
   );
 }

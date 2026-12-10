@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Pencil, BedDouble, IndianRupee, CalendarCheck, CalendarDays, MessageSquareWarning, UserCheck, Phone, Mail, ArrowRightLeft, History, Camera } from 'lucide-react';
+import { Pencil, BedDouble, IndianRupee, CalendarCheck, CalendarDays, MessageSquareWarning, UserCheck, Phone, Mail, ArrowRightLeft, History, Camera, Trash2 } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import { Card, DefinitionList, StatCard } from '../../components/ui/Card';
 import { StatusBadge, SlaBadge } from '../../components/ui/Badge';
@@ -18,7 +18,7 @@ import ParentsCard from './ParentsCard';
 
 export default function StudentDetailPage() {
   const { id } = useParams();
-  const { can, user } = useAuth();
+  const { can, user, refresh } = useAuth();
   const { data, loading, error, reload } = useFetch(`/students/${id}`);
   const [tab, setTab] = useState('overview');
   const [editing, setEditing] = useState(false);
@@ -27,13 +27,14 @@ export default function StudentDetailPage() {
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (loading && !data) return <PageLoader />;
-  const { student: s, allocation: a, application, fees, attendance, leaves, complaints, transfers, visitors, exitRecord, cbseDetails } = data;
+  const { student: s, allocation: a, application, applications = [], fees, attendance, leaves, complaints, transfers, visitors, exitRecord, cbseDetails } = data;
   const overdue = leaves.find((l) => l.overdue);
 
   const canEditPhoto = can('students.manage') || (user?.role === 'student' && user?.studentId === Number(id));
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     if (!['image/jpeg', 'image/png'].includes(file.type)) {
       toast.error('Only JPG and PNG images are allowed');
@@ -53,8 +54,23 @@ export default function StudentDetailPage() {
       });
       toast.success('Photo updated successfully');
       reload();
+      if (user?.studentId === Number(id)) refresh?.();
     } catch (err) {
       toast.error(err.message || 'Failed to upload photo');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handlePhotoRemove = async () => {
+    setUploadingPhoto(true);
+    try {
+      await api.delete(`/students/${id}/photo`);
+      toast.success('Photo removed');
+      reload();
+      if (user?.studentId === Number(id)) refresh?.();
+    } catch (err) {
+      toast.error(err.message || 'Failed to remove photo');
     } finally {
       setUploadingPhoto(false);
     }
@@ -102,7 +118,17 @@ export default function StudentDetailPage() {
             {fees.overdue && <StatusBadge status="overdue">Fee overdue</StatusBadge>}
           </div>
         </div>
-        <div className="ml-auto flex flex-wrap gap-4 text-sm">
+        <div className="ml-auto flex flex-wrap items-center gap-3 text-sm">
+          {canEditPhoto && (
+            <div className="flex items-center gap-1.5">
+              <Button type="button" size="xs" variant="secondary" icon={Camera} loading={uploadingPhoto} onClick={() => photoInputRef.current?.click()}>
+                {s.photo_url ? 'Change photo' : 'Add photo'}
+              </Button>
+              {s.photo_url && (
+                <Button type="button" size="xs" variant="ghost" icon={Trash2} disabled={uploadingPhoto} onClick={handlePhotoRemove} aria-label="Remove photo" />
+              )}
+            </div>
+          )}
           <a href={`tel:${s.phone}`} className="flex items-center gap-1.5 text-slate-600 hover:text-brand-600"><Phone className="h-4 w-4" />{s.phone}</a>
           <a href={`mailto:${s.email}`} className="flex items-center gap-1.5 text-slate-600 hover:text-brand-600"><Mail className="h-4 w-4" />{s.email}</a>
         </div>
@@ -167,8 +193,23 @@ export default function StudentDetailPage() {
             {a ? <DefinitionList items={[['Hostel', a.hostel_name], ['Floor', a.floor_label], ['Room', `${a.room_number} · ${label(a.room_type)}`], ['Bed', a.bed_code], ['Allocated on', fmtDateTime(a.allocated_at)], ['Roommates', a.roommates || '—']]} />
               : <p className="text-sm text-slate-500">No active allocation.</p>}
           </Card>
-          <Card title="Admission" icon={UserCheck}>
-            {application ? (
+          <Card title="Admission history" icon={UserCheck}>
+            {applications.length > 0 ? (
+              <ul className="divide-y divide-slate-100">
+                {applications.map((app) => (
+                  <li key={app.id} className="py-2 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <Link className="font-semibold text-brand-600 hover:underline text-sm" to={`/applications/${app.id}`}>{app.application_code}</Link>
+                      <StatusBadge status={app.status} />
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      AY {app.academic_year}{app.preferred_hostel ? ` · ${app.preferred_hostel}` : ''}{app.preferred_room_category ? ` · ${app.preferred_room_category}` : ''} · Submitted {fmtDate(app.created_at)}
+                    </p>
+                    {app.remarks && <p className="mt-0.5 text-xs text-slate-600">{app.remarks}</p>}
+                  </li>
+                ))}
+              </ul>
+            ) : application ? (
               <DefinitionList items={[['Application', <Link key="l" className="text-brand-600" to={`/applications/${application.id}`}>{application.application_code}</Link>], ['Academic year', application.academic_year], ['Status', <StatusBadge key="s" status={application.status} />], ['Preferred hostel', application.preferred_hostel], ['Submitted', fmtDate(application.created_at)], ['Remarks', application.remarks]]} />
             ) : <p className="text-sm text-slate-500">No application on record.</p>}
           </Card>

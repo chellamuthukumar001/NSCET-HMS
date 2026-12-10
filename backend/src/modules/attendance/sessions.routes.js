@@ -6,6 +6,8 @@ const { validate } = require('../../middleware/validate');
 const { badRequest, notFound, forbidden } = require('../../utils/AppError');
 const { ok, created } = require('../../utils/respond');
 const { audit } = require('../../services/audit');
+const { notify, parentUserIds } = require('../../services/notify');
+const { getSettings, getBool } = require('../../services/settings');
 const { assertHostelAccess, isStudent, isAdmin } = require('../../utils/scope');
 const { toDateStr, pct } = require('../../utils/helpers');
 
@@ -109,10 +111,12 @@ router.get('/roster', authorize('attendance.mark', 'attendance.view'), async (re
   });
 
   const markedCount = roster.filter((r) => r.isMarked).length;
+  const settings = await getSettings();
   ok(res, {
     hostelId,
     date,
     session,
+    cutoffTime: session === 'Morning' ? settings.attendance_morning_cutoff : settings.attendance_evening_cutoff,
     markedCount,
     totalCount: roster.length,
     students: roster,
@@ -188,6 +192,36 @@ router.post('/save', authorize('attendance.mark'), async (req, res) => {
         ]
       );
       saved += 1;
+    }
+
+    if (await getBool('attendance_absence_alerts')) {
+      const absentIds = b.records.filter((r) => r.status === 'Absent').map((r) => r.studentId);
+      if (absentIds.length) {
+        const stuRows = await db.query('SELECT id, user_id, name, register_number FROM students WHERE id IN (?)', [absentIds], conn);
+        const stuMap = new Map(stuRows.map((s) => [s.id, s]));
+        for (const r of b.records.filter((x) => x.status === 'Absent')) {
+          const st = stuMap.get(r.studentId);
+          if (!st) continue;
+          const pIds = await parentUserIds(st.id, conn);
+          await notify(st.user_id, {
+            type: 'attendance_absent',
+            title: `${b.session} absence recorded`,
+            message: `Marked Absent for ${b.session} session on ${b.date}. Reason: ${r.absentReason || 'Not specified'}.`,
+            link: '/my/attendance',
+            dedupeKey: `abs:${st.id}:${b.date}:${b.session}`,
+          }, conn);
+          if (pIds.length) {
+            await notify(pIds, {
+              type: 'attendance_absent',
+              title: `Absence alert: ${st.name}`,
+              message: `${st.name} (${st.register_number}) was marked Absent for ${b.session} session on ${b.date}.`,
+              link: `/children/${st.id}`,
+              dedupeKey: `abs:${st.id}:${b.date}:${b.session}`,
+              studentId: st.id,
+            }, conn);
+          }
+        }
+      }
     }
 
     await audit(req, {

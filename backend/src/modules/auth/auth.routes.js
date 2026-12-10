@@ -29,7 +29,7 @@ function publicUser(u) {
   return {
     id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, roleLabel: u.role_label,
     designation: u.designation, staffSkill: u.staff_skill,
-    permissions: [...u.permissions], hostelIds: u.hostelIds, studentId: u.studentId, childIds: u.childIds,
+    permissions: [...u.permissions], hostelIds: u.hostelIds, studentId: u.studentId, photoUrl: u.photoUrl || null, childIds: u.childIds,
   };
 }
 

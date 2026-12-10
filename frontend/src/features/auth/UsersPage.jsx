@@ -17,7 +17,16 @@ import api from '../../services/api';
 import { userSchema, clean, passwordRule } from '../../validations/schemas';
 import { fmtDateTime, label } from '../../utils/format';
 
-const ROLES = [['super_admin', 'Super Admin'], ['warden', 'Hostel Warden'], ['staff', 'Hostel Staff'], ['security', 'Security Staff']];
+const ROLES = [
+  ['super_admin', 'Super Admin'],
+  ['hostel_admin', 'Hostel Admin'],
+  ['warden', 'Hostel Warden'],
+  ['accounts', 'Accounts'],
+  ['staff', 'Hostel Staff'],
+  ['security', 'Security Staff'],
+  ['management', 'Management'],
+];
+const GLOBAL_ROLES = new Set(['super_admin', 'hostel_admin', 'accounts', 'management']);
 const SKILLS = ['electrical', 'plumbing', 'cleaning', 'internet', 'furniture', 'food', 'security', 'general'];
 
 function UserForm({ user, onClose, onDone }) {
@@ -46,7 +55,7 @@ function UserForm({ user, onClose, onDone }) {
         <Input label="Designation" {...register('designation')} />
         {role === 'staff' && <Select label="Skill (complaint routing)" placeholder="—" options={SKILLS.map((s) => ({ value: s, label: label(s) }))} {...register('staffSkill')} />}
         {!user && <Input label="Initial password" type="password" required error={errors.password?.message} hint="Min 8 chars with a letter and number" {...register('password')} />}
-        {role !== 'super_admin' && (
+        {!GLOBAL_ROLES.has(role) && (
           <fieldset className="sm:col-span-2"><legend className="label">Assigned hostels</legend>
             <Controller control={control} name="hostelIds" render={({ field }) => (
               <div className="flex flex-wrap gap-3">{hostels.map((h) => (
@@ -86,7 +95,7 @@ export default function UsersPage() {
         <DataTable rows={data} loading={loading} error={error} onRetry={reload} columns={[
           { key: 'name', header: 'User', render: (u) => <span><b>{u.name}</b><span className="block text-xs text-slate-500">{u.email}</span></span> },
           { key: 'role', header: 'Role', render: (u) => <span>{u.role_label}<span className="block text-xs text-slate-500">{u.designation}{u.staff_skill ? ` · ${u.staff_skill}` : ''}</span></span> },
-          { key: 'hostels', header: 'Hostels', hideOnMobile: true, render: (u) => u.hostels || (u.role === 'super_admin' ? 'All' : '—') },
+          { key: 'hostels', header: 'Hostels', hideOnMobile: true, render: (u) => u.hostels || (GLOBAL_ROLES.has(u.role) ? 'All' : '—') },
           { key: 'last_login_at', header: 'Last login', hideOnMobile: true, render: (u) => fmtDateTime(u.last_login_at) },
           { key: 'status', header: 'Status', render: (u) => <StatusBadge status={u.status} /> },
           { key: 'act', header: '', render: (u) => (

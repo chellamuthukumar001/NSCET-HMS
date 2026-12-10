@@ -1,13 +1,14 @@
 const db = require('../../config/db');
 const { conflict, badRequest } = require('../../utils/AppError');
 const { toDateStr, addDays } = require('../../utils/helpers');
-const { getSettings } = require('../../services/settings');
+const { getSettings, getBool } = require('../../services/settings');
 const { audit } = require('../../services/audit');
+const { notify, parentUserIds } = require('../../services/notify');
 
 // Residents of a hostel on a given date with their existing mark and any approved leave covering that date.
 async function roster(hostelId, date, { floorId, roomId } = {}) {
   return db.query(
-    `SELECT s.id AS student_id, s.name, s.register_number, s.photo_url, d.short_name AS department, s.year_of_study,
+    `SELECT s.id AS student_id, s.user_id, s.name, s.register_number, s.photo_url, d.short_name AS department, s.year_of_study,
             r.id AS room_id, r.room_number, f.floor_number, b.bed_code,
             a.id AS attendance_id, a.status, a.check_in_time, a.remarks,
             lr.id AS leave_id, lr.leave_code, lr.from_date AS leave_from, lr.to_date AS leave_to
@@ -31,7 +32,7 @@ async function roster(hostelId, date, { floorId, roomId } = {}) {
 async function mark(req, { hostelId, date, records, overwrite }) {
   const today = toDateStr();
   if (date > today) throw badRequest('Attendance cannot be marked for a future date', 'INVALID_DATE');
-  if (req.user.role !== 'super_admin' && date < addDays(today, -7)) {
+  if (!['super_admin', 'hostel_admin'].includes(req.user.role) && date < addDays(today, -7)) {
     throw badRequest('Attendance older than 7 days can only be corrected by an administrator', 'DATE_LOCKED');
   }
   const ids = records.map((r) => r.studentId);
@@ -64,6 +65,28 @@ async function mark(req, { hostelId, date, records, overwrite }) {
       `INSERT INTO attendance (student_id, hostel_id, attendance_date, status, check_in_time, remarks, marked_by) VALUES ?
        ON DUPLICATE KEY UPDATE status = VALUES(status), check_in_time = VALUES(check_in_time), remarks = VALUES(remarks), marked_by = VALUES(marked_by)`,
       [values]);
+    if (await getBool('attendance_absence_alerts')) {
+      for (const v of values) {
+        if (v[3] === 'absent') {
+          const studentRow = byId.get(v[0]);
+          if (studentRow) {
+            const pIds = await parentUserIds(v[0], conn);
+            await notify(studentRow.user_id, {
+              type: 'attendance_absent', title: 'Hostel absence recorded',
+              message: `You were marked absent on ${date}. Contact your warden if this was in error.`,
+              link: '/my/attendance', dedupeKey: `abs:${v[0]}:${date}`,
+            }, conn);
+            if (pIds.length) {
+              await notify(pIds, {
+                type: 'attendance_absent', title: `Absence alert: ${studentRow.name}`,
+                message: `${studentRow.name} (${studentRow.register_number}) was marked absent at hostel on ${date}.`,
+                link: `/children/${v[0]}`, dedupeKey: `abs:${v[0]}:${date}`, studentId: v[0],
+              }, conn);
+            }
+          }
+        }
+      }
+    }
     await audit(req, {
       action: existing.length ? 'ATTENDANCE_UPDATED' : 'ATTENDANCE_MARKED', module: 'attendance', recordId: `${hostelId}:${date}`,
       summary: `${existing.length ? 'Updated' : 'Marked'} attendance for ${records.length} student(s) on ${date}`,

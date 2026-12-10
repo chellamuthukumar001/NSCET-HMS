@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Siren, ShieldCheck, Wrench, Users, ClipboardCheck, BedDouble, ArrowRightLeft, DoorOpen, GraduationCap, Building2,
   CalendarCheck, AlertTriangle, CalendarDays, MessageSquareWarning, Hammer, UserCheck, IndianRupee, Trophy, Megaphone, FileBarChart,
-  ScrollText, UserCog, Settings, House, User, ClipboardList, Bell, Hotel,
+  ScrollText, UserCog, Settings, House, User, ClipboardList, Bell, Hotel, BarChart3, Wallet,
 } from 'lucide-react';
 
 // Each item is shown when the user holds ANY of `perms` (and, for `roles`, has one of those roles).
@@ -9,8 +9,12 @@ export const STAFF_NAV = [
   {
     group: 'Overview',
     items: [
-      { to: '/', label: 'Command Center', icon: LayoutDashboard, perms: ['dashboard.command'], end: true },
-      { to: '/action-center', label: 'Action Center', icon: Siren, perms: ['dashboard.command'] },
+      { to: '/', label: 'Command Center', icon: LayoutDashboard, perms: ['dashboard.command'], roles: ['super_admin', 'hostel_admin', 'warden'], end: true },
+      { to: '/', label: 'Management Overview', icon: BarChart3, roles: ['management'], end: true },
+      { to: '/management', label: 'Management Overview', icon: BarChart3, perms: ['dashboard.management'], roles: ['super_admin', 'hostel_admin'] },
+      { to: '/', label: 'Accounts Desk', icon: Wallet, roles: ['accounts'], end: true },
+      { to: '/accounts', label: 'Accounts Desk', icon: Wallet, perms: ['dashboard.accounts'], roles: ['super_admin'] },
+      { to: '/action-center', label: 'Action Center', icon: Siren, perms: ['dashboard.command'], roles: ['super_admin', 'hostel_admin', 'warden'] },
       { to: '/', label: 'My Work', icon: Wrench, roles: ['staff'], end: true },
       { to: '/security', label: 'Security Desk', icon: ShieldCheck, perms: ['security.dashboard'] },
     ],

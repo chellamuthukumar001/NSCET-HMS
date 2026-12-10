@@ -15,8 +15,13 @@ const VALIDATORS = {
   number: /^\d+(\.\d+)?$/,
   time: /^([01]\d|2[0-3]):[0-5]\d$/,
   bool: /^(true|false)$/,
+  channel: /^(in_app|sms|email)$/,
 };
-const typeOf = (key) => (key.includes('blocks') || key.startsWith('feature_') ? 'bool' : /(late_after|hours_start|hours_end)$/.test(key) ? 'time' : 'number');
+const typeOf = (key) => (
+  key === 'parent_notification_channel' ? 'channel'
+    : (key.includes('blocks') || key.includes('alerts') || key.startsWith('feature_')) ? 'bool'
+      : /(late_after|cutoff|hours_start|hours_end)$/.test(key) ? 'time' : 'number'
+);
 
 /** GET /api/settings  current policy values with descriptions */
 router.get('/', authorize('settings.manage', 'dashboard.command'), async (_req, res) => {

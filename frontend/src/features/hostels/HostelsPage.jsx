@@ -71,18 +71,18 @@ export default function HostelsPage() {
             const usable = Number(h.occupied_beds) + Number(h.available_beds);
             const occ = usable ? (Number(h.occupied_beds) / usable) * 100 : 0;
             return (
-              <Link key={h.id} to={`/hostels/${h.id}`} className="card block p-5 transition hover:border-brand-200 hover:shadow-md">
+              <Link key={h.id} to={`/hostels/${h.id}`} className="card block p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-md">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-sm font-bold text-brand-700">{h.code}</span>
-                    <div><p className="font-semibold text-slate-800">{h.name}</p><p className="text-xs text-slate-500">{label(h.gender === 'male' ? 'boys' : h.gender === 'female' ? 'girls' : 'co-ed')} · {h.hostel_type} · {h.total_floors} floors</p></div>
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-sm font-bold text-brand-700 ring-1 ring-brand-200/70">{h.code}</span>
+                    <div><p className="font-semibold text-slate-900">{h.name}</p><p className="text-xs text-slate-500">{label(h.gender === 'male' ? 'boys' : h.gender === 'female' ? 'girls' : 'co-ed')} · {h.hostel_type} · {h.total_floors} floors</p></div>
                   </div>
                   <StatusBadge status={h.status} />
                 </div>
                 <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-lg bg-slate-50 py-2"><p className="text-lg font-semibold">{h.total_rooms}</p><p className="text-xs text-slate-500">Rooms</p></div>
-                  <div className="rounded-lg bg-slate-50 py-2"><p className="text-lg font-semibold">{h.occupied_beds}<span className="text-sm text-slate-400">/{h.total_beds}</span></p><p className="text-xs text-slate-500">Occupied</p></div>
-                  <div className="rounded-lg bg-emerald-50 py-2"><p className="text-lg font-semibold text-emerald-700">{h.available_beds}</p><p className="text-xs text-emerald-700">Available</p></div>
+                  <div className="rounded-xl bg-slate-50/90 py-2.5"><p className="text-lg font-bold tabular-nums text-slate-900">{h.total_rooms}</p><p className="text-xs text-slate-500">Rooms</p></div>
+                  <div className="rounded-xl bg-slate-50/90 py-2.5"><p className="text-lg font-bold tabular-nums text-slate-900">{h.occupied_beds}<span className="text-sm font-medium text-slate-400">/{h.total_beds}</span></p><p className="text-xs text-slate-500">Occupied</p></div>
+                  <div className="rounded-xl bg-emerald-50/90 py-2.5"><p className="text-lg font-bold tabular-nums text-emerald-700">{h.available_beds}</p><p className="text-xs font-medium text-emerald-700">Available</p></div>
                 </div>
                 <div className="mt-3 flex items-center gap-2"><Meter value={occ} tone="bg-brand-500" /><span className="text-xs font-medium text-slate-600">{fmtPct(occ)}</span></div>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">

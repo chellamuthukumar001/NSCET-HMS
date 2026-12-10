@@ -18,7 +18,7 @@ import api from '../../services/api';
 import { complaintSchema } from '../../validations/schemas';
 import { fmtDateTime, label, timeAgo } from '../../utils/format';
 
-export const CATEGORIES = ['electrical', 'plumbing', 'cleaning', 'internet', 'furniture', 'food', 'security', 'other'];
+export const CATEGORIES = ['electrical', 'plumbing', 'sanitation', 'room', 'cleaning', 'internet', 'furniture', 'food', 'security', 'other'];
 const SLA_HINT = { critical: '4 hours', high: '12 hours', medium: '24 hours', low: '72 hours' };
 
 function RaiseComplaint({ onClose, onDone }) {

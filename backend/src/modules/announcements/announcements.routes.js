@@ -47,12 +47,15 @@ router.post('/', authorize('announcements.manage'), validate(body), async (req, 
       const recipients = await db.query(
         `SELECT DISTINCT u.id FROM users u JOIN roles ro ON ro.id = u.role_id
            LEFT JOIN students s ON s.user_id = u.id LEFT JOIN room_allocations ra ON ra.student_id = s.id AND ra.status = 'active'
+           LEFT JOIN parent_students ps ON ps.parent_user_id = u.id
+           LEFT JOIN room_allocations pra ON pra.student_id = ps.student_id AND pra.status = 'active'
            LEFT JOIN user_hostels uh ON uh.user_id = u.id
           WHERE u.status = 'active' AND u.deleted_at IS NULL AND u.id <> ?
-            AND (? = 'all' OR (? = 'students' AND ro.name = 'student') OR (? = 'staff' AND ro.name <> 'student'))
-            AND (? IS NULL OR ra.hostel_id = ? OR uh.hostel_id = ? OR ro.name = 'super_admin')
-            AND (ro.name <> 'student' OR ra.id IS NOT NULL)`,
-        [req.user.id, b.audience, b.audience, b.audience, b.hostelId || null, b.hostelId || null, b.hostelId || null], conn);
+            AND (? = 'all' OR (? = 'students' AND ro.name = 'student') OR (? = 'staff' AND ro.name NOT IN ('student','parent')))
+            AND (? IS NULL OR ra.hostel_id = ? OR pra.hostel_id = ? OR uh.hostel_id = ? OR ro.name IN ('super_admin','hostel_admin','accounts','management'))
+            AND (ro.name <> 'student' OR ra.id IS NOT NULL)
+            AND (ro.name <> 'parent' OR pra.id IS NOT NULL)`,
+        [req.user.id, b.audience, b.audience, b.audience, b.hostelId || null, b.hostelId || null, b.hostelId || null, b.hostelId || null], conn);
       await notify(recipients.map((x) => x.id), { type: 'announcement', title: `${b.priority === 'urgent' ? 'URGENT: ' : ''}${b.title}`, message: b.body.slice(0, 200), link: '/announcements' }, conn);
     }
     await audit(req, { action: 'ANNOUNCEMENT_PUBLISHED', module: 'announcements', recordId: r.insertId, summary: b.title, newValue: b }, conn);

@@ -58,8 +58,10 @@ router.get('/children/:studentId', portal, async (req, res) => {
   if (!overview) throw notFound('Student');
   const [payments, leaves, activities] = await Promise.all([
     db.query(
-      `SELECT p.receipt_number, p.amount, p.payment_mode, p.transaction_id, p.paid_at, fs.name AS fee_name
-         FROM payments p JOIN student_fees sf ON sf.id = p.student_fee_id JOIN fee_structures fs ON fs.id = sf.fee_structure_id
+      `SELECT p.id, p.receipt_number, p.amount, p.payment_mode, p.transaction_id, p.paid_at, COALESCE(fs2.name, fs.name) AS fee_name
+         FROM payments p JOIN student_fees sf ON sf.id = p.student_fee_id
+         LEFT JOIN fee_structures fs ON fs.id = sf.fee_structure_id
+         LEFT JOIN fee_structures_v2 fs2 ON fs2.id = sf.fee_structure_v2_id
         WHERE p.student_id = ? ORDER BY p.paid_at DESC`, [studentId]),
     db.query(
       `SELECT l.id, l.leave_code, l.leave_type, l.from_date, l.to_date, l.expected_return_at, l.destination, l.reason, l.status,

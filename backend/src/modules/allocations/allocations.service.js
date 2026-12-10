@@ -3,7 +3,7 @@ const { notFound, conflict, forbidden } = require('../../utils/AppError');
 const { currentAcademicYear } = require('../../utils/helpers');
 const { notify } = require('../../services/notify');
 const { audit } = require('../../services/audit');
-const { assertHostelAccess } = require('../../utils/scope');
+const { assertHostelAccess, isAdmin } = require('../../utils/scope');
 
 const APPROVED_STATES = ['approved', 'fee_assigned'];
 
@@ -130,7 +130,7 @@ async function vacate(req, allocationId, reason, conn) {
          FROM room_allocations ra JOIN beds b ON b.id = ra.bed_id JOIN students s ON s.id = ra.student_id WHERE ra.id = ? FOR UPDATE`, [allocationId], c);
     if (!a) throw notFound('Allocation');
     if (a.status !== 'active') throw conflict('Allocation is not active', 'ALLOCATION_NOT_ACTIVE');
-    if (req.user.role !== 'super_admin' && !req.user.hostelIds.includes(a.hostel_id)) throw forbidden('This allocation is outside your scope');
+    if (!isAdmin(req.user) && !req.user.hostelIds.includes(a.hostel_id)) throw forbidden('This allocation is outside your scope');
     await c.query("UPDATE room_allocations SET status = 'vacated', ended_at = NOW(), end_reason = ? WHERE id = ?", [reason, a.id]);
     await release(c, a.bed_id, a.room_id);
     await c.query("UPDATE students SET hostel_status = 'exited' WHERE id = ?", [a.student_id]);
@@ -150,7 +150,7 @@ async function suggestBeds(user, studentId) {
        FROM students s LEFT JOIN hostel_applications a ON a.student_id = s.id AND a.status IN ('approved','fee_assigned')
       WHERE s.id = ?`, [studentId]);
   if (!student) throw notFound('Student');
-  const scoped = user.role !== 'super_admin';
+  const scoped = !isAdmin(user);
   const rows = await db.query(
     `SELECT b.id AS bed_id, b.bed_code, r.id AS room_id, r.room_number, r.room_type, r.capacity, r.current_occupancy, r.is_ac,
             h.id AS hostel_id, h.name AS hostel_name, h.code AS hostel_code, f.floor_number,

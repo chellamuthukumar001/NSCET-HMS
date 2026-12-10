@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { AlertCircle } from 'lucide-react';
 import AuthLayout from '../../layouts/AuthLayout';
 import { Input } from '../../components/ui/Field';
 import Button from '../../components/ui/Button';
@@ -26,12 +27,21 @@ export default function ResetPasswordPage() {
   };
 
   if (token.length !== 64) {
-    return <AuthLayout title="Invalid link" subtitle="This password reset link is incomplete."><Link to="/forgot-password" className="text-sm font-medium text-brand-600">Request a new link</Link></AuthLayout>;
+    return (
+      <AuthLayout title="Invalid link" subtitle="This password reset link is incomplete.">
+        <Link to="/forgot-password" className="text-sm font-medium text-brand-600 hover:text-brand-700">Request a new link</Link>
+      </AuthLayout>
+    );
   }
   return (
     <AuthLayout title="Choose a new password" subtitle="At least 8 characters with a letter and a number.">
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {error && (
+          <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
         <Input label="New password" type="password" autoComplete="new-password" error={errors.password?.message} {...register('password')} />
         <Input label="Confirm password" type="password" autoComplete="new-password" error={errors.confirm?.message} {...register('confirm')} />
         <Button type="submit" className="w-full" loading={isSubmitting}>Update password</Button>

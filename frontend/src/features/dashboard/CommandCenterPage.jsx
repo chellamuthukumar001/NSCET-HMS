@@ -19,12 +19,29 @@ import { ActionList, HealthCard } from './widgets';
 
 function ExceptionTile({ count, label: text, icon: Icon, to, tone }) {
   const active = count > 0;
-  const tones = { red: 'border-red-200 bg-red-50 text-red-700', orange: 'border-orange-200 bg-orange-50 text-orange-700', yellow: 'border-amber-200 bg-amber-50 text-amber-800' };
+  const tones = {
+    red: 'border-red-200/80 bg-red-50/65 text-red-800 hover:border-red-300/90 hover:bg-red-50/85',
+    orange: 'border-orange-200/80 bg-orange-50/65 text-orange-800 hover:border-orange-300/90 hover:bg-orange-50/85',
+    yellow: 'border-amber-200/80 bg-amber-50/65 text-amber-900 hover:border-amber-300/90 hover:bg-amber-50/85',
+  };
+  const iconBg = {
+    red: 'bg-red-100/85 text-red-600',
+    orange: 'bg-orange-100/85 text-orange-600',
+    yellow: 'bg-amber-100/85 text-amber-700',
+  };
   return (
-    <Link to={to} className={clsx('flex items-center gap-3 rounded-xl border p-3 transition hover:shadow-sm', active ? tones[tone] : 'border-slate-200 bg-white text-slate-500')}>
-      <Icon className="h-5 w-5 shrink-0" aria-hidden />
+    <Link
+      to={to}
+      className={clsx(
+        'group flex items-center gap-3 rounded-2xl border p-3.5 backdrop-blur-xl shadow-[0_6px_24px_-6px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md',
+        active ? tones[tone] : 'border-white/75 bg-white/68 text-slate-500 hover:border-white hover:bg-white/85',
+      )}
+    >
+      <span className={clsx('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-105', active ? iconBg[tone] : 'bg-slate-100 text-slate-400')}>
+        <Icon className="h-4 w-4" aria-hidden />
+      </span>
       <div className="min-w-0">
-        <p className="text-xl font-bold tabular-nums leading-none">{count}</p>
+        <p className="text-xl font-bold tracking-tight tabular-nums leading-none">{count}</p>
         <p className="mt-1 text-xs font-medium leading-tight">{text}</p>
       </div>
     </Link>
@@ -39,7 +56,7 @@ export default function CommandCenterPage() {
 
   const k = data?.kpis;
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         title="Hostel Command Center"
         subtitle={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${user.name.split(' ').slice(-2).join(' ')}. Exceptions that need action are shown first.`}
@@ -56,7 +73,9 @@ export default function CommandCenterPage() {
 
       {/* 1. Exceptions requiring action */}
       <section aria-labelledby="exc-h">
-        <h2 id="exc-h" className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-700"><AlertTriangle className="h-4 w-4 text-red-500" />Exceptions</h2>
+        <h2 id="exc-h" className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <AlertTriangle className="h-4 w-4 text-red-500" />Exceptions requiring attention
+        </h2>
         {!k ? <SkeletonCards count={6} /> : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
             <ExceptionTile count={k.absentToday} label="Absent today" icon={ClipboardX} tone="red" to="/attendance/exceptions" />
@@ -72,12 +91,12 @@ export default function CommandCenterPage() {
       <div className="grid gap-5 xl:grid-cols-3">
         {/* 2. Action Center */}
         <Card title="Action Center" subtitle="Highest priority first" icon={Siren} className="xl:col-span-2"
-          actions={<Link to="/action-center" className="text-xs font-medium text-brand-600 hover:text-brand-700">View all ({data?.actions?.length ?? 0})</Link>}>
-          {loading && !data ? <div className="space-y-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div> : <ActionList items={data?.actions?.slice(0, 8)} compact />}
+          actions={<Link to="/action-center" className="rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 transition-colors hover:bg-brand-50 hover:text-brand-700">View all ({data?.actions?.length ?? 0})</Link>}>
+          {loading && !data ? <div className="space-y-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-11" />)}</div> : <ActionList items={data?.actions?.slice(0, 8)} compact />}
         </Card>
 
         {/* 3. Today at a glance */}
-        <Card title="Today at a glance" icon={CalendarDays}>
+        <Card title="Today at a glance" subtitle="Live daily operational summary" icon={CalendarDays}>
           {!k ? <Skeleton className="h-56" /> : (
             <dl className="divide-y divide-slate-100 text-sm">
               {[
@@ -88,9 +107,9 @@ export default function CommandCenterPage() {
                 ['Admissions', k.pendingApplications, `${k.awaitingAllocation} awaiting a bed`],
                 ['Exit requests', k.pendingExits, 'awaiting inspection / clearance'],
               ].map(([t, v, hint]) => (
-                <div key={t} className="flex items-center justify-between gap-3 py-2">
-                  <dt><span className="text-slate-700">{t}</span><span className="block text-xs text-slate-500">{hint}</span></dt>
-                  <dd className="text-lg font-semibold tabular-nums text-slate-900">{v}</dd>
+                <div key={t} className="flex items-center justify-between gap-3 py-2.5">
+                  <dt><span className="font-medium text-slate-700">{t}</span><span className="block text-xs text-slate-500">{hint}</span></dt>
+                  <dd className="rounded-lg bg-slate-50 px-2.5 py-1 text-base font-bold tabular-nums text-slate-900">{v}</dd>
                 </div>
               ))}
             </dl>
@@ -100,7 +119,7 @@ export default function CommandCenterPage() {
 
       {/* 4. Core statistics */}
       {!k ? <SkeletonCards count={4} /> : (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
           <StatCard label="Residents" value={fmtNum(k.students)} hint={`${k.totalRooms} rooms · ${k.totalBeds} beds`} icon={Users} to="/students?hostelStatus=resident" />
           <StatCard label="Occupancy" value={fmtPct(k.occupancy)} hint={`${k.occupiedBeds} occupied`} icon={BedDouble} tone="blue" to="/bed-map" />
           <StatCard label="Available beds" value={k.availableBeds} hint={`${k.maintenanceRooms} room(s) under maintenance`} icon={DoorOpen} tone="green" to="/bed-map?availableOnly=true" />
@@ -111,8 +130,8 @@ export default function CommandCenterPage() {
       {/* 5. Hostel health */}
       {data?.health?.length > 0 && (
         <section aria-labelledby="health-h">
-          <h2 id="health-h" className="mb-2 text-sm font-semibold text-slate-700">Hostel Health Score</h2>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{data.health.map((h) => <HealthCard key={h.id} hostel={h} />)}</div>
+          <h2 id="health-h" className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Hostel Health Score</h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.health.map((h) => <HealthCard key={h.id} hostel={h} />)}</div>
         </section>
       )}
 
@@ -125,7 +144,7 @@ export default function CommandCenterPage() {
             <CategoryBars data={data.charts.complaints.map((c) => ({ ...c, color: c.name === 'SLA breached' ? '#e34948' : undefined }))} />
           </Card>
           <Card title="Fee position (current residents)" icon={IndianRupee}>
-            <CategoryBars valueFormatter={moneyShort} data={data.charts.fees.map((f) => ({ ...f, color: f.name === 'Overdue' ? '#e34948' : f.name === 'Collected' ? '#1baf7a' : undefined }))} />
+            <CategoryBars valueFormatter={moneyShort} data={data.charts.fees.map((f) => ({ ...f, color: f.name === 'Overdue' ? '#e34948' : f.name === 'Collected' ? '#10b981' : undefined }))} />
           </Card>
           {data.health.length > 1 && (
             <Card title="Hostel comparison — health score" className="lg:col-span-2">

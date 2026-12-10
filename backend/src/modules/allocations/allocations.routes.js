@@ -5,7 +5,7 @@ const { authenticate, authorize } = require('../../middleware/auth');
 const { validate } = require('../../middleware/validate');
 const { ok, created, paged } = require('../../utils/respond');
 const { parseList, Where, paginate } = require('../../utils/list');
-const { scopeHostel } = require('../../utils/scope');
+const { scopeHostel, isAdmin } = require('../../utils/scope');
 const { notify } = require('../../services/notify');
 const svc = require('./allocations.service');
 
@@ -27,7 +27,7 @@ router.get('/suggest', authorize('allocations.manage'), async (req, res) => {
 router.get('/pending', authorize('allocations.manage'), async (req, res) => {
   const where = new Where().add("a.status IN ('approved','fee_assigned')")
     .add("NOT EXISTS (SELECT 1 FROM room_allocations ra WHERE ra.student_id = s.id AND ra.status = 'active')");
-  if (req.user.role !== 'super_admin') where.add('(a.preferred_hostel_id IN (?) OR a.preferred_hostel_id IS NULL)', req.user.hostelIds.length ? req.user.hostelIds : [0]);
+  if (!isAdmin(req.user)) where.add('(a.preferred_hostel_id IN (?) OR a.preferred_hostel_id IS NULL)', req.user.hostelIds.length ? req.user.hostelIds : [0]);
   ok(res, await db.query(
     `SELECT a.id AS application_id, a.application_code, a.status, a.preferred_room_type, a.preferred_room_category, a.needs_ac, a.reviewed_at,
             s.id AS student_id, s.name, s.register_number, s.gender, s.year_of_study, d.short_name AS department, h.name AS preferred_hostel

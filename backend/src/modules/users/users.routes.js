@@ -13,7 +13,8 @@ const { passwordSchema } = require('../auth/auth.routes');
 
 router.use(authenticate);
 
-const STAFF_ROLES = ['super_admin', 'warden', 'staff', 'security'];
+const STAFF_ROLES = ['super_admin', 'hostel_admin', 'warden', 'accounts', 'staff', 'security', 'management'];
+const INSTITUTIONAL_ROLES = new Set(['super_admin', 'hostel_admin', 'accounts', 'management']);
 const skills = ['electrical', 'plumbing', 'cleaning', 'internet', 'furniture', 'food', 'security', 'general'];
 
 const userBody = z.object({
@@ -66,10 +67,10 @@ async function setHostels(conn, userId, hostelIds) {
   if (hostelIds.length) await conn.query('INSERT INTO user_hostels (user_id, hostel_id) VALUES ?', [hostelIds.map((h) => [userId, h])]);
 }
 
-/** POST /api/users  (admin) create staff / warden / security / admin account */
+/** POST /api/users  (admin) create staff / warden / security / admin / accounts / management account */
 router.post('/', authorize('users.manage'), validate(userBody), async (req, res) => {
   const b = req.body;
-  if (b.role !== 'super_admin' && !b.hostelIds.length) throw badRequest('Assign at least one hostel to this user', 'HOSTEL_REQUIRED');
+  if (!INSTITUTIONAL_ROLES.has(b.role) && !b.hostelIds.length) throw badRequest('Assign at least one hostel to this user', 'HOSTEL_REQUIRED');
   const hash = await bcrypt.hash(b.password, 10);
   const id = await db.transaction(async (conn) => {
     const [r] = await conn.query(

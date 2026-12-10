@@ -191,6 +191,31 @@ router.patch('/:id', authorize('maintenance.manage'),
         }
       }
       if (b.assignedTo && b.assignedTo !== m.assigned_to) await notify(b.assignedTo, { type: 'maintenance_assigned', title: `Maintenance ${m.request_code} assigned`, message: m.title, link: '/maintenance' }, conn);
+      if (b.status && b.status !== m.status && ['in_progress', 'completed'].includes(status)) {
+        if (m.complaint_id) {
+          const cmp = await db.one('SELECT s.user_id FROM complaints c JOIN students s ON s.id = c.student_id WHERE c.id = ?', [m.complaint_id], conn);
+          if (cmp?.user_id) {
+            await notify(cmp.user_id, {
+              type: 'maintenance_update',
+              title: `Maintenance ${m.request_code} ${status.replace('_', ' ')}`,
+              message: `${m.title}${b.notes ? `: ${b.notes}` : ''}`,
+              link: `/complaints/${m.complaint_id}`,
+            }, conn);
+          }
+        }
+        if (m.room_id && status === 'completed') {
+          const occupants = await db.query(
+            "SELECT s.user_id FROM room_allocations ra JOIN students s ON s.id = ra.student_id WHERE ra.room_id = ? AND ra.status = 'active'",
+            [m.room_id], conn
+          );
+          await notify(occupants.map((o) => o.user_id), {
+            type: 'maintenance_update',
+            title: `Maintenance completed (${m.request_code})`,
+            message: `${m.title}${roomReleased ? ' — room reactivated' : ''}.`,
+            link: '/my/hostel',
+          }, conn);
+        }
+      }
       const beforeFiles = req.files?.before_images || [];
       const afterFiles = req.files?.after_images || (status === 'completed' ? (req.files?.images || []) : []);
       const otherFiles = (status !== 'completed' ? (req.files?.images || []) : []);

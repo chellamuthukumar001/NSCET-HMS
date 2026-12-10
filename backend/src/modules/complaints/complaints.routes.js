@@ -17,7 +17,7 @@ const { TRANSITIONS, pickAssignee, suggest } = require('./complaints.service');
 
 router.use(authenticate);
 
-const CATEGORIES = ['electrical', 'plumbing', 'cleaning', 'internet', 'furniture', 'food', 'security', 'other'];
+const CATEGORIES = ['electrical', 'plumbing', 'sanitation', 'room', 'cleaning', 'internet', 'furniture', 'food', 'security', 'other'];
 const PRIORITIES = ['low', 'medium', 'high', 'critical'];
 
 const SELECT = `c.*, s.name AS student_name, s.register_number, s.phone AS student_phone, h.code AS hostel_code, h.name AS hostel_name,

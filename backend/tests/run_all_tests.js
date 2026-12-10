@@ -12,6 +12,7 @@ const steps = [
   { step: 8, file: 'verify_step8.js', desc: 'Maintenance & Complaints with Image Proof' },
   { step: 9, file: 'verify_step9.js', desc: 'Exit / Vacate Workflow with Settlement Statement PDF' },
   { step: 10, file: 'verify_step10.js', desc: 'Guest Room Allocation (Zero Fee Guaranteed)' },
+  { step: 11, file: 'verify_proposal.js', desc: 'Proposal Roles, Receipts, Concessions & Reports' },
 ];
 
 console.log('================================================================');

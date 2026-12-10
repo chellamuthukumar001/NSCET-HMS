@@ -13,7 +13,7 @@ const { currentAcademicYear, toDateStr, tempCode, assignCode } = require('../../
 router.use(authenticate);
 
 function isStaffOrWarden(user) {
-  return ['super_admin', 'warden', 'staff'].includes(user.role);
+  return ['super_admin', 'hostel_admin', 'accounts', 'warden', 'staff'].includes(user.role);
 }
 
 /**

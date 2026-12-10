@@ -11,6 +11,8 @@ const Login = p(() => import('./features/auth/LoginPage'));
 const ForgotPassword = p(() => import('./features/auth/ForgotPasswordPage'));
 const ResetPassword = p(() => import('./features/auth/ResetPasswordPage'));
 const Home = p(() => import('./pages/HomePage'));
+const ManagementDashboard = p(() => import('./features/dashboard/ManagementDashboard'));
+const AccountsDashboard = p(() => import('./features/dashboard/AccountsDashboard'));
 const ActionCenter = p(() => import('./features/dashboard/ActionCenterPage'));
 const SecurityDesk = p(() => import('./features/visitors/SecurityDashboard'));
 const Students = p(() => import('./features/students/StudentsPage'));
@@ -54,7 +56,22 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Toaster position="top-right" toastOptions={{ duration: 4000, style: { fontSize: '14px' } }} />
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: 4000,
+            style: {
+              fontSize: '13.5px',
+              fontWeight: 500,
+              borderRadius: '12px',
+              border: '1px solid #e2e8f0',
+              background: '#ffffff',
+              color: '#0f172a',
+              boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04)',
+              padding: '10px 14px',
+            },
+          }}
+        />
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/login" element={<Login />} />
@@ -62,6 +79,8 @@ export default function App() {
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
               <Route index element={<Home />} />
+              <Route path="management" element={g(<ManagementDashboard />, ['dashboard.management', 'dashboard.command'])} />
+              <Route path="accounts" element={g(<AccountsDashboard />, ['dashboard.accounts', 'fees.view_all'])} />
               <Route path="action-center" element={g(<ActionCenter />, ['dashboard.command'])} />
               <Route path="security" element={g(<SecurityDesk />, ['security.dashboard'])} />
               <Route path="students" element={g(<Students />, ['students.view'])} />

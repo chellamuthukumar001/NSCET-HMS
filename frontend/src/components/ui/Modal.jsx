@@ -33,18 +33,26 @@ export function Modal({ open, onClose, title, description, size = 'md', children
   const ref = useDialog(open, onClose);
   if (!open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
-        className={clsx('flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl outline-none sm:rounded-2xl', SIZES[size])}>
+    <div className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={clsx('animate-modal-in flex max-h-[92vh] w-full flex-col rounded-t-2xl border border-slate-200/80 bg-white shadow-2xl outline-none sm:rounded-2xl', SIZES[size])}
+      >
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold tracking-tight text-slate-900">{title}</h2>
             {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Close"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} className="cursor-pointer rounded-xl p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
+            <X className="h-5 w-5" />
+          </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
+        <div className="thin-scrollbar overflow-y-auto px-5 py-4">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-2xl border-t border-slate-100 bg-slate-50/70 px-5 py-3.5">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -55,17 +63,19 @@ export function Drawer({ open, onClose, title, description, children, footer, wi
   const ref = useDialog(open, onClose);
   if (!open) return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
-      <aside ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={clsx('flex h-full w-full flex-col bg-white shadow-2xl outline-none', width)}>
+    <div className="animate-fade-in fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+      <aside ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={clsx('animate-drawer-in flex h-full w-full flex-col border-l border-slate-200 bg-white shadow-2xl outline-none', width)}>
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
           <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold text-slate-900">{title}</h2>
+            <h2 className="truncate text-base font-semibold tracking-tight text-slate-900">{title}</h2>
             {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100" aria-label="Close"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} className="cursor-pointer rounded-xl p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
+            <X className="h-5 w-5" />
+          </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
+        <div className="thin-scrollbar flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5">{footer}</div>}
       </aside>
     </div>,
     document.body,
@@ -86,9 +96,9 @@ export function ConfirmDialog({ open, onClose, onConfirm, title, message, confir
         <Button variant={tone} loading={loading} disabled={invalid} onClick={() => onConfirm(reason.trim())} data-autofocus>{confirmLabel}</Button>
       </>}>
       <div className="flex gap-3">
-        {tone === 'danger' && <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-50"><AlertTriangle className="h-5 w-5 text-red-600" /></div>}
+        {tone === 'danger' && <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 ring-1 ring-red-100"><AlertTriangle className="h-5 w-5 text-red-600" /></div>}
         <div className="flex-1 space-y-3 text-sm text-slate-600">
-          {message && <p>{message}</p>}
+          {message && <p className="leading-relaxed">{message}</p>}
           {children}
           {reasonLabel && <Textarea label={reasonLabel} required={reasonRequired} value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />}
         </div>

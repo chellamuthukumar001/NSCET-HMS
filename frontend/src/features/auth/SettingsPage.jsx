@@ -11,9 +11,9 @@ import api from '../../services/api';
 const GROUPS = [
   ['Feature Flags & Admission Workflow', (k) => k.startsWith('feature_')],
   ['Complaint SLA', (k) => k.startsWith('sla_')],
-  ['Attendance', (k) => k.startsWith('attendance_') || k.startsWith('repeated_')],
+  ['Attendance & Sessions', (k) => k.startsWith('attendance_') || k.startsWith('repeated_')],
   ['Leave & fees', (k) => k.startsWith('leave_') || k.startsWith('fee_')],
-  ['Visitors', (k) => k.startsWith('visitor_')],
+  ['Visitors & Parent Channels', (k) => k.startsWith('visitor_') || k.startsWith('parent_')],
 ];
 
 export default function SettingsPage() {
@@ -34,6 +34,7 @@ export default function SettingsPage() {
     try { const { data: r } = await api.post('/settings/run-jobs'); toast.success(`Escalated ${r.data.complaints.toWarden + r.data.complaints.toAdmin} complaint(s); ${r.data.leaves.overdue} overdue return(s); ${r.data.fees.sent} fee alert(s) sent`); } catch (err) { toast.error(err.message); } finally { setRunning(false); }
   };
   const input = (s) => {
+    if (s.type === 'channel') return <select className="input w-32" value={values[s.key] || 'in_app'} onChange={(e) => setValues({ ...values, [s.key]: e.target.value })}><option value="in_app">In-App</option><option value="sms">SMS</option><option value="email">Email</option></select>;
     if (s.type === 'bool') return <select className="input w-32" value={values[s.key]} onChange={(e) => setValues({ ...values, [s.key]: e.target.value })}><option value="false">Off</option><option value="true">On</option></select>;
     return <input className="input w-32" type={s.type === 'time' ? 'time' : 'number'} min={0} value={values[s.key] ?? ''} onChange={(e) => setValues({ ...values, [s.key]: e.target.value })} />;
   };
